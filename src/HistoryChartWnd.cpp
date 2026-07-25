@@ -1028,6 +1028,8 @@ void CHistoryChartWnd::DrawTooltip(Gdiplus::Graphics* graphics, CDC* pDC)
     {
         int offset = (count - 1) - m_hover_index;
         if (offset < 0) offset = 0;
+        if (m_use_downsample)
+            offset *= m_tick_size;
         time_t t = m_last_sample_time - offset;
         struct tm tmv;
         localtime_s(&tmv, &t);
