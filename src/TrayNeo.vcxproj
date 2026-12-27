@@ -282,8 +282,11 @@
     <ClInclude Include="..\include\TrayNeo.h" />
     <ClInclude Include="..\include\resource.h" />
     <ClInclude Include="..\include\MonitorPanel.h" />
+    <ClInclude Include="..\include\MetricHistory.h" />
+    <ClInclude Include="..\include\HistoryRanges.h" />
     <ClInclude Include="..\include\CarbonIcons.h" />
     <ClInclude Include="..\include\HistoryChartWnd.h" />
+    <ClInclude Include="..\include\KeyStats.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DataManager.cpp" />
@@ -299,6 +302,7 @@
     <ClCompile Include="TrayNeo.cpp" />
     <ClCompile Include="MonitorPanel.cpp" />
     <ClCompile Include="HistoryChartWnd.cpp" />
+    <ClCompile Include="KeyStats.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TrayNeo.rc" />

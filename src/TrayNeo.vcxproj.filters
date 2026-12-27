@@ -42,10 +42,19 @@
     <ClInclude Include="..\include\MonitorPanel.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
+    <ClInclude Include="..\include\MetricHistory.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\HistoryRanges.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
     <ClInclude Include="..\include\CarbonIcons.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
     <ClInclude Include="..\include\HistoryChartWnd.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\KeyStats.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
   </ItemGroup>
@@ -66,6 +75,9 @@
       <Filter>PluginItems</Filter>
     </ClCompile>
     <ClCompile Include="HistoryChartWnd.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="KeyStats.cpp">
       <Filter>PluginItems</Filter>
     </ClCompile>
   </ItemGroup>
