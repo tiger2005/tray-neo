@@ -283,6 +283,7 @@
     <ClInclude Include="..\include\TrayNeo.h" />
     <ClInclude Include="..\include\resource.h" />
     <ClInclude Include="..\include\MonitorPanel.h" />
+    <ClInclude Include="..\include\TrayCache.h" />
     <ClInclude Include="..\include\TrayStrip.h" />
     <ClInclude Include="..\include\MetricHistory.h" />
     <ClInclude Include="..\include\HistoryRanges.h" />
@@ -307,6 +308,7 @@
     </ClCompile>
     <ClCompile Include="TrayNeo.cpp" />
     <ClCompile Include="MonitorPanel.cpp" />
+    <ClCompile Include="TrayCache.cpp" />
     <ClCompile Include="TrayStrip.cpp" />
     <ClCompile Include="PanelStyle.cpp" />
     <ClCompile Include="PanelPopup.cpp" />

@@ -45,6 +45,9 @@
     <ClInclude Include="..\include\MonitorPanel.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
+    <ClInclude Include="..\include\TrayCache.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
     <ClInclude Include="..\include\TrayStrip.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
@@ -90,6 +93,9 @@
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="MonitorPanel.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="TrayCache.cpp">
       <Filter>PluginItems</Filter>
     </ClCompile>
     <ClCompile Include="TrayStrip.cpp">

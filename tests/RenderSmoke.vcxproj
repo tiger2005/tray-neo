@@ -52,11 +52,13 @@
     <ClCompile Include="RenderSmoke.cpp" />
     <ClCompile Include="OptionsChecks.cpp" />
     <ClCompile Include="TrayChecks.cpp" />
+    <ClCompile Include="TrayCacheChecks.cpp" />
     <ClCompile Include="RenderPreviews.cpp" />
     <ClCompile Include="..\src\PanelStyle.cpp" />
     <ClCompile Include="..\src\PanelPopup.cpp" />
     <ClCompile Include="..\src\HistoryChartWnd.cpp" />
     <ClCompile Include="..\src\HourlyKpsWnd.cpp" />
+    <ClCompile Include="..\src\TrayCache.cpp" />
     <ClCompile Include="..\src\TrayStrip.cpp" />
     <ClCompile Include="..\src\DataManager.cpp" />
   </ItemGroup>

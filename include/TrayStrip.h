@@ -3,6 +3,7 @@
 #include <atlimage.h>
 
 struct SettingData;
+class TrayCache;
 
 // The readout tracks the last complete one-second count immediately.
 // Only the arc interpolates between values, at the host's paint rate.
@@ -40,7 +41,8 @@ public:
     // Returns the hit rectangle of the optional KPS cell, in owner coordinates.
     CRect Draw(CDC& dc, CRect rect, int dpi, bool dark, const SettingData& settings,
                const metrics::Readings& values, double level, int count,
-               ULONGLONG now = 0, bool animate = false, const metrics::NetworkLoad& load = {});
+               ULONGLONG now = 0, bool animate = false, const metrics::NetworkLoad& load = {},
+               TrayCache* cache = nullptr);
 private:
     void Prepare(CDC& dc, int dpi, int height);
     panel::Ink m_labelInk, m_valueInk;
@@ -53,7 +55,7 @@ private:
     static Layout Compose(int dpi, const SettingData& settings, int usage, int network);
     Layout Arrange(CDC& dc, int dpi, const SettingData& settings);
     void Gauge(CDC& dc, CRect box, panel::Scale s, const panel::Palette& p,
-               double level, int count, COLORREF fill);
+               double level, const CString& value, COLORREF fill);
     struct ColumnColors { TrayColor reading, bar; };
     ColumnColors m_colors[metrics::Count];
     TrayColor m_gaugeColor;

@@ -1,6 +1,7 @@
 #pragma once
 #include "PluginInterface.h"
 #include "TrayStrip.h"
+#include "TrayCache.h"
 #include <memory>
 
 class CHistoryChartWnd;
@@ -31,6 +32,7 @@ public:
 private:
     metrics::History m_history;
     mutable TrayStrip m_strip;
+    TrayCache m_cache;
     KpsGauge m_kps;
     ULONGLONG m_nextMotionCheck{};
     bool m_animate{};

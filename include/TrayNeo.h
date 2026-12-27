@@ -16,6 +16,7 @@ public:
     ~CTrayNeo();
     bool IsChinese() const;
     ITrafficMonitor* GetApp() const { return m_app; }
+    bool DrawingTaskbar() const { return m_drawingTaskbar; }
     void OnTrayFrame(const CRect& moving);
 
     IPluginItem* GetItem(int index) override;

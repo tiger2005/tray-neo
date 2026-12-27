@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "TrayStrip.h"
+#include "TrayCache.h"
 #include "DataManager.h"
 #pragma comment(lib, "msimg32.lib")
 
@@ -152,7 +153,7 @@ int TrayStrip::Measure(CDC& dc, int dpi, const SettingData& settings)
 // AlphaBlend keeps the host background intact and needs no per-frame
 // GDI+ startup when both popups are closed.
 void TrayStrip::Gauge(CDC& dc, CRect box, panel::Scale s,
-                      const panel::Palette& p, double level, int count, COLORREF fill)
+                      const panel::Palette& p, double level, const CString& value, COLORREF fill)
 {
     const int radius = (std::min)({ s(KpsGauge::Width / 2), box.Width() / 2, box.Height() - s(1) });
     if (radius <= 0) return;
@@ -202,8 +203,6 @@ void TrayStrip::Gauge(CDC& dc, CRect box, panel::Scale s,
              channel(GetBValue(p.grid), GetBValue(fill));
     }
     m_gauge.AlphaBlend(dc.m_hDC, x, y);
-    CString value;
-    value.Format(L"%d", count);
     const int top = y + thickness + s(1);
     const CRect number(box.left, top, box.right, y + radius + s(2));
     panel::Text(dc, m_count, value, number, p.text, DT_CENTER);
@@ -211,7 +210,7 @@ void TrayStrip::Gauge(CDC& dc, CRect box, panel::Scale s,
 
 CRect TrayStrip::Draw(CDC& dc, CRect rect, int dpi, bool dark, const SettingData& cfg,
                       const metrics::Readings& values, double level, int count,
-                      ULONGLONG now, bool animate, const metrics::NetworkLoad& load)
+                      ULONGLONG now, bool animate, const metrics::NetworkLoad& load, TrayCache* cache)
 {
     const int saved = dc.SaveDC();
     dc.IntersectClipRect(rect);
@@ -245,14 +244,31 @@ CRect TrayStrip::Draw(CDC& dc, CRect rect, int dpi, bool dark, const SettingData
     // A single rounded mapping keeps labels, bars and hit regions aligned when
     // the host temporarily draws at the previous width after an option change.
     auto edge = [&](int pos) { return rect.left + MulDiv(pos, rect.Width(), layout.width); };
+    // Separate the static headings from the readings. Even when every pixel
+    // can be reused, advance the animation state and compute the hit regions.
+    if (!cache || !cache->Begin(dc, rect, dpi, dark, cfg))
+    {
+        auto heading = [&](Layout::Span span, const wchar_t* text) {
+            const auto box = m_labelInk.Bounds(edge(span.left), labelTop, edge(span.right));
+            panel::Text(dc, m_label, text, box, p.secondary, DT_CENTER);
+        };
+        if (cfg.show_kps) heading(layout.gauge, L"KPS");
+        for (int id = 0; id < metrics::Count; ++id)
+            if (cfg.Visible(id)) heading(layout.slots[id], Labels[id]);
+        if (cache) cache->SaveLabels(dc);
+    }
+
+    using Reuse = TrayCache::Reuse;
     CRect kpsRect(0, 0, 0, 0);
     if (cfg.show_kps)
     {
         const int left = edge(layout.gauge.left), right = edge(layout.gauge.right);
-        panel::Text(dc, m_label, L"KPS", m_labelInk.Bounds(left, labelTop, right), p.secondary, DT_CENTER);
         const COLORREF target = count >= KpsGauge::Full ? p.danger : count >= KpsGauge::Warn ? p.caution : p.interactive;
         const COLORREF fill = m_gaugeColor.Update(target, now, tween);
-        Gauge(dc, CRect(left, gaugeTop, right, rect.bottom), s, p, level, count, fill);
+        CString text;
+        text.Format(L"%d", count);
+        if (!cache || cache->Restore(dc, TrayCache::Gauge, left, right, {text, fill, -1, CLR_INVALID, level}) == Reuse::None)
+            Gauge(dc, CRect(left, gaugeTop, right, rect.bottom), s, p, level, text, fill);
         kpsRect.SetRect(rect.left, rect.top, edge(layout.gaugeHitEnd), rect.bottom);
         if (m_gaugeColor.Changing()) m_animatedBounds |= kpsRect;
     }
@@ -267,50 +283,50 @@ CRect TrayStrip::Draw(CDC& dc, CRect rect, int dpi, bool dark, const SettingData
         }
         const int left = edge(layout.slots[id].left);
         const int right = edge(layout.slots[id].right);
-        const bool net = id == metrics::Download || id == metrics::Upload;
-        const CRect head = m_labelInk.Bounds(left, labelTop, right);
+        const bool net = id >= metrics::Download;
         const CRect body = m_valueInk.Bounds(left, valueTop, right);
-        panel::Text(dc, m_label, Labels[id], head, p.secondary, DT_CENTER);
         const double raw = values[id];
         const double check = net ? raw / metrics::BytesPerMB : raw;
-        const double warn = cfg.thresholds[id].warning;
-        const double crit = cfg.thresholds[id].critical;
+        const auto& thresholds = cfg.thresholds[id];
         const bool valid = metrics::Valid(raw);
-        const COLORREF target = !valid ? p.secondary : check >= crit ? p.critical : check >= warn ? p.warning : p.text;
-        const COLORREF ink = colors.reading.Update(target, now, tween && valid);
+        const COLORREF target = !valid ? p.secondary : check >= thresholds.critical ? p.critical :
+                                check >= thresholds.warning ? p.warning : p.text;
+        TrayCache::Cell cell;
+        cell.ink = colors.reading.Update(target, now, tween && valid);
         if (colors.reading.Changing()) m_animatedBounds |= body;
-
-        CString text;
         if (net)
         {
             const auto speed = panel::Speed(raw, true);
-            text = speed.number + speed.unit;
+            cell.text = speed.number + speed.unit;
         }
-        else text = panel::Percent(raw, cfg.tray_replace_max);
-        panel::Text(dc, m_value, text, body, ink, DT_CENTER);
-        if (!bars || (!net && !valid))
-        {
-            colors.bar = {};
-            continue;
-        }
+        else cell.text = panel::Percent(raw, cfg.tray_replace_max);
+
         const CRect track(left + s(2), barTop, right - s(2), rect.bottom);
-        if (track.IsRectEmpty()) continue;
-        if (net)
+        if (!bars || (!net && !valid) || track.IsRectEmpty())
+            colors.bar = {};
+        else if (net)
         {
             const int d = id - metrics::Download;
             const auto shade = NetworkColor(p, load[d], cfg.reference_mb_s[d], cfg.net_log_strength);
-            dc.FillSolidRect(track, colors.bar.Update(shade, now, tween));
+            cell.length = track.Width();
+            cell.bar = colors.bar.Update(shade, now, tween);
         }
         else
         {
-            dc.FillSolidRect(track, p.grid);
-            const int filled = int(std::round(track.Width() * (std::min)(100., raw) / 100.));
-            const COLORREF accent = raw >= warn ? target : p.line[id];
-            const COLORREF line = colors.bar.Update(accent, now, tween && filled > 0);
-            panel::Line(dc, track.left, track.top, filled, thick, line);
+            cell.length = int(std::round(track.Width() * (std::min)(100., raw) / 100.));
+            const COLORREF accent = raw >= thresholds.warning ? target : p.line[id];
+            cell.bar = colors.bar.Update(accent, now, tween && cell.length > 0);
         }
         if (colors.bar.Changing()) m_animatedBounds |= track;
+
+        const auto reuse = cache ? cache->Restore(dc, id, left, right, cell) : Reuse::None;
+        if (reuse == Reuse::None)
+            panel::Text(dc, m_value, cell.text, body, cell.ink, DT_CENTER);
+        if (reuse == Reuse::All || cell.length < 0) continue;
+        if (!net) dc.FillSolidRect(track, p.grid);
+        panel::Line(dc, track.left, track.top, cell.length, thick, cell.bar);
     }
+    if (cache) cache->Finish(dc);
     m_animatedBounds &= rect;
     if (saved) dc.RestoreDC(saved);
     return kpsRect;

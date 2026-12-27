@@ -84,12 +84,14 @@ void CMonitorPanel::DrawItem(void* hDC, int x, int y, int w, int h, bool dark)
     metrics::Readings values;
     metrics::NetworkLoad load{};
     if (!m_history.Latest(values, load, std::time(nullptr))) values = ReadValues(*app);
+    auto& plugin = CTrayNeo::Instance();
     m_last_kps_rc = m_strip.Draw(*CDC::FromHandle(static_cast<HDC>(hDC)), m_last_rc,
-                                 m_dpi, dark, cfg, values, level, count, now, m_animate, load);
+                                 m_dpi, dark, cfg, values, level, count, now, m_animate, load,
+                                 plugin.DrawingTaskbar() ? &m_cache : nullptr);
     CRect moving = m_strip.AnimatedBounds();
     if (m_animate && cfg.show_kps && CKeyStats::Instance().HasRecentActivity())
         moving |= m_last_kps_rc;
-    CTrayNeo::Instance().OnTrayFrame(moving);
+    plugin.OnTrayFrame(moving);
 }
 
 void CMonitorPanel::CloseKpsPopup()

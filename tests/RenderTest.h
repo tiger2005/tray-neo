@@ -46,4 +46,5 @@ static constexpr SpacingCase Spacings[] = {{8, 12}, {12, 16}, {16, 24}};
 metrics::Readings Fixture(int t);
 void CheckOptionsDialog();
 void CheckTray();
+void CheckTrayCache();
 void WritePreviews(const wchar_t* frameDir);

@@ -298,6 +298,7 @@ int wmain(int argc, wchar_t** argv)
     CheckViews();
     for (int dpi : {96, 120, 144, 192}) CheckHeader(dpi);
     CheckTray();
+    CheckTrayCache();
     CheckOptionsDialog();
     WritePreviews(argc == 3 && CString(argv[1]) == L"--preview" ? argv[2] : nullptr);
     std::puts("PASS: direction switcher, panel settings buttons, SC alignment, 7 live shades, strength 0..100, slider, typing, cancel, persistence, 5s means, independent scales, load colors, idle, row alignment, spacing, language, KPS, history, fonts and keyboard");
