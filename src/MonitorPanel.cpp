@@ -9,6 +9,24 @@
 
 namespace
 {
+    // TrafficMonitor owns the HDC. Borrow it without registering a wrapper
+    // in MFC's handle maps, then clear both slots before ~CDC runs.
+    class BorrowedDC final : public CDC
+    {
+    public:
+        explicit BorrowedDC(HDC dc)
+        {
+            SetOutputDC(dc);
+            SetAttribDC(dc);
+        }
+
+        ~BorrowedDC() override
+        {
+            ReleaseAttribDC();
+            ReleaseOutputDC();
+        }
+    };
+
     metrics::Readings ReadValues(ITrafficMonitor& app)
     {
         using Host = ITrafficMonitor;
@@ -47,7 +65,8 @@ int CMonitorPanel::GetItemWidthEx(void* hDC) const
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
     auto* app = CTrayNeo::Instance().GetApp();
     if (!hDC || !app) return 0;
-    return m_strip.Measure(*CDC::FromHandle(static_cast<HDC>(hDC)), TaskbarDpi(*app), g_data.settings);
+    BorrowedDC dc(static_cast<HDC>(hDC));
+    return m_strip.Measure(dc, TaskbarDpi(*app), g_data.settings);
 }
 
 void CMonitorPanel::Record(ITrafficMonitor& app)
@@ -85,9 +104,11 @@ void CMonitorPanel::DrawItem(void* hDC, int x, int y, int w, int h, bool dark)
     metrics::NetworkLoad load{};
     if (!m_history.Latest(values, load, std::time(nullptr))) values = ReadValues(*app);
     auto& plugin = CTrayNeo::Instance();
-    m_last_kps_rc = m_strip.Draw(*CDC::FromHandle(static_cast<HDC>(hDC)), m_last_rc,
-                                 m_dpi, dark, cfg, values, level, count, now, m_animate, load,
-                                 plugin.DrawingTaskbar() ? &m_cache : nullptr);
+    {
+        BorrowedDC dc(static_cast<HDC>(hDC));
+        m_last_kps_rc = m_strip.Draw(dc, m_last_rc, m_dpi, dark, cfg, values, level, count,
+                                     now, m_animate, load, plugin.DrawingTaskbar() ? &m_cache : nullptr);
+    }
     CRect moving = m_strip.AnimatedBounds();
     if (m_animate && cfg.show_kps && CKeyStats::Instance().HasRecentActivity())
         moving |= m_last_kps_rc;
