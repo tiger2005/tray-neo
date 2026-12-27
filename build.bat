@@ -13,11 +13,9 @@ if not exist "%VSWHERE%" (
     exit /b 1
 )
 
-rem Find MSBuild (write to temp file to avoid quoting issues)
-set "TMPFILE=%TEMP%\vswhere_output.txt"
-"%VSWHERE%" -latest -find "MSBuild\**\Bin\MSBuild.exe" > "%TMPFILE%"
-set /p MSBUILD=<"%TMPFILE%"
-del "%TMPFILE%" 2>nul
+rem Resolve MSBuild without creating a shared file in TEMP.
+set "MSBUILD="
+for /f "usebackq delims=" %%I in (`call "%VSWHERE%" -latest -find "MSBuild\**\Bin\MSBuild.exe"`) do if not defined MSBUILD set "MSBUILD=%%I"
 
 if not defined MSBUILD (
     echo Error: MSBuild not found
@@ -26,6 +24,16 @@ if not defined MSBUILD (
 echo MSBuild: %MSBUILD%
 
 set "VCPROJ=%REPO_ROOT%\src\TrayNeo.vcxproj"
+
+rem "build.bat local" makes incremental builds without compiler or linker PDBs.
+if /i "%~1"=="local" (
+    for %%P in (Win32 x64) do (
+        echo Building local Release for %%P
+        "%MSBUILD%" "%VCPROJ%" /nologo /t:Build /p:Configuration=Release /p:Platform=%%P /p:TrayNeoLocal=true /m /v:minimal
+        if errorlevel 1 exit /b 1
+    )
+    exit /b 0
+)
 
 rem Build Win32 Release
 echo.

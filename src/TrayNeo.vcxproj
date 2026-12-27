@@ -259,6 +259,20 @@
       <EnableUAC>false</EnableUAC>
     </Link>
   </ItemDefinitionGroup>
+  <!-- Keep validation builds independent of the shared compiler PDB service
+       and out of the release artifacts consumed by CI. -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release' and '$(TrayNeoLocal)'=='true'">
+    <OutDir>$(ProjectDir)..\Bin\local\$(Platform)\plugins\</OutDir>
+    <IntDir>$(ProjectDir)..\Bin\local\$(Platform)\obj\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release' and '$(TrayNeoLocal)'=='true'">
+    <ClCompile>
+      <DebugInformationFormat>None</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="..\include\PluginInterface.h" />
     <ClInclude Include="..\include\DataManager.h" />
