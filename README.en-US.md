@@ -1,120 +1,98 @@
 # Tray Neo
 
-[中文说明](README.md)
+[简体中文](README.md) · [Installation](#installation) · [Network colors](#network-colors) · [Build and test](#build-and-test)
 
-A modern two-line taskbar system monitor for [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor).
+Tray Neo puts CPU, GPU, memory, disk, download and upload activity into a single [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) item on the Windows taskbar. If you just missed a spike in network traffic, click a reading to see how high it went and what else was happening at the time.
 
-Tray Neo combines CPU, GPU, memory, disk, download, and upload activity into one compact taskbar item. Check live values at a glance, then click the panel whenever you need an interactive view of recent trends.
-
-![Tray Neo preview](docs/screenshot.png)
+![The taskbar and history panel in dark and light themes, rendered with sample data](docs/screenshot.png)
 
 ## Installation
 
-1. Open [Releases](https://github.com/tiger2005/tray-neo/releases) and download the DLL that matches your TrafficMonitor architecture:
-   - `TrayNeo-x64.dll` for 64-bit TrafficMonitor
-   - `TrayNeo-Win32.dll` for 32-bit TrafficMonitor
-2. Copy the DLL into TrafficMonitor's `plugins` directory.
-3. Restart TrafficMonitor.
-4. Right-click TrafficMonitor, open **Options → Plugins**, and enable **Tray Neo**.
-5. Add the Tray Neo item in the taskbar display settings.
+1. Download a DLL from this repository’s Releases page or [build it locally](#build-and-test). Match the **TrafficMonitor process**. Choose `TrayNeo-Win32.dll` for 32-bit TrafficMonitor or `TrayNeo-x64.dll` for 64-bit TrafficMonitor.
+2. Exit TrafficMonitor. Copy the DLL into the `plugins` folder next to the executable. If you’re updating, back up the existing DLL and INI file first, then replace the DLL under its original name. Keep just one copy of Tray Neo in the folder.
+3. Start TrafficMonitor, check that Tray Neo is enabled in the plugin manager and select **System activity** in the taskbar display settings.
 
-> The `.pdb` files attached to a release are debugging symbols. Regular users only need the matching DLL.
+To open **settings**, click the gear in either panel or right-click TrafficMonitor and choose **Tray Neo → Plugin Options**. The first row of the [settings dialog](docs/settings-en.png) lets you follow the host language with **Automatic** or choose **简体中文** or **English**. You can preview another language without losing pending edits. Click **Save** to keep your changes.
 
-## Plugin Settings
+## Looking back at a spike
 
-Right-click the Tray Neo taskbar area and open **Tray Neo → Plugin Options**.
+Click any system metric to open [history](docs/history-chart.png). Point to a peak to see its timestamp and value. Turn on **Link** to compare CPU, disk and network activity at that instant. Move the pointer away to return to live readings.
 
-### General Options
+The panel opens at two minutes by default. Choose 30 seconds, 1, 2, 5, 10, 20 or 30 minutes, or one hour. Changing the range preserves the samples you already have. The panel remembers your range and Link setting automatically.
 
-| Setting | Description | Default |
-|---------|-------------|---------|
-| History duration | Controls how much recent data is kept for the charts | 2 minutes |
-| Replace 100% with MAX in taskbar | Displays `MAX` when a percentage metric reaches 100%, reducing the required panel width | Off |
-| Show all metrics linked in chart | Shows all six metrics for the same point when any chart is hovered | Off |
+- **History** stays in memory for up to an hour. If several readings arrive in one second, Tray Neo keeps the last one. History starts fresh when TrafficMonitor restarts. Empty periods stay blank and missing readings appear as “—”.
+- **Download and upload** share a vertical scale and follow the network connection selected in TrafficMonitor.
+- **Keyboard shortcuts** include `←` and `→` to change the range, `Home` and `End` to jump to the shortest and longest ranges, and `L` to toggle Link. In either panel, press `Tab` to move focus and `Esc` to close.
 
-Available history ranges:
+## Network colors
 
-`30 seconds / 1 minute / 2 minutes / 5 minutes / 10 minutes / 20 minutes / 30 minutes / 1 hour`
+The number shows the **current speed**. Its color tells you when the speed crosses a warning or critical threshold. The bar underneath shows the **average speed over the last five seconds**. It stays the same length and fades from gray to blue as the average approaches the reference speed for that direction.
 
-### Color Thresholds
+With the defaults, a steady **5 MB/s** download turns the number red. After five seconds, the average is still only a quarter of the download reference. A steady upload at the same speed turns the upload bar fully blue.
 
-Warning and critical thresholds can be configured independently for every metric:
+| Defaults | Warning | Critical | Reference speed |
+| --- | ---: | ---: | ---: |
+| Download | 1 MB/s | 5 MB/s | 20 MB/s |
+| Upload | 1 MB/s | 5 MB/s | 5 MB/s |
+| CPU, GPU | 70% | 90% | — |
+| Memory, disk | 80% | 95% | — |
 
-- At the warning threshold, the taskbar value turns orange
-- At the critical threshold, the taskbar value turns red
-- Network thresholds are entered in `MB/s`
+For CPU, GPU, memory and disk, the length of the bar shows utilization. You can adjust the thresholds for each metric independently. Set the warning level at or below the critical level. Tray Neo counts 1 MB as 1,048,576 bytes.
 
-| Metric | Default warning | Default critical |
-|--------|-----------------|------------------|
-| CPU | 70% | 90% |
-| GPU | 70% | 90% |
-| MEM | 80% | 95% |
-| HDD | 80% | 95% |
-| NET↓ | 1 MB/s | 5 MB/s |
-| NET↑ | 1 MB/s | 5 MB/s |
+**To adjust the contrast**, set the two reference speeds, then click the blue **Download** or **Upload** label to switch previews. Drag **Log scale strength** to see all seven samples update.
 
-## History and Downsampling
+- Raise the strength if slow transfers barely show up. Lower it if medium and high speeds look too similar.
+- Both directions share the strength setting. It defaults to 50% and ranges from linear at 0% to fully logarithmic at 100%. Each reference speed affects only its own bar.
 
-Tray Neo records all six metrics once per second and keeps them in ring buffers sized for the selected history range.
+![Download colors with linear, default and fully logarithmic mapping](docs/network-strength.png)
 
-For ranges up to 2 minutes, the charts draw the per-second samples directly. At 5 minutes or longer, the plugin applies LTTB downsampling and limits the display to roughly 150 representative points. This reduces the cost of drawing long curves while preserving prominent peaks, valleys, and changes in shape as much as possible.
+## Customizing the taskbar
 
-> Long-range charts are intended for trend inspection. Downsampled points represent the original samples and should not be used for second-by-second verification or precise traffic accounting. Choose 30 seconds, 1 minute, or 2 minutes when fine-grained detail matters.
+All six system metrics are visible by default. Keep at least one selected. You can hide a column and still see its graph in history. [Compact, Standard and Relaxed spacing](docs/spacing.png) leave 8, 12 and 16 logical pixels between columns. Standard is the default. You can also display `100%` as `MAX`.
 
-## Screenshots
+**Keystrokes per second (KPS)** is off by default. When enabled, the [gauge](docs/kps.png) on the left shows how many keys you pressed in the last second. The arc turns yellow at 8 and fills in red at 16. The number keeps counting beyond 16. Click the gauge to see [hourly counts for the last 24 hours](docs/hourly.png) and totals for this hour, today, this month and this year.
 
-### Dark Mode
+KPS uses Windows Raw Input to count key presses locally. The INI file stores aggregate counts and time identifiers. It contains no key names or typed text. Turning KPS off stops counting and preserves your saved totals.
 
-![Tray Neo dark mode](docs/dark-mode.png)
+## Configuration file
 
-### Light Mode
+Tray Neo uses the configuration folder supplied by TrafficMonitor. If the host doesn’t specify one, the file sits beside the DLL. Its name is the full DLL filename plus `.ini`, such as `TrayNeo-Win32.dll.ini`. Keeping the DLL name unchanged during updates lets the plugin find your existing settings.
 
-![Tray Neo light mode](docs/light-mode.png)
+You can make everyday adjustments in the panels and settings dialog. If you already have a custom `history_seconds` value from 30 to 3,600 seconds, it stays in effect until you choose a preset. The `[kps_hourly]` and `[kps_totals]` sections hold the keystroke counts.
 
-### Linked History Tooltip
+## Build and test
 
-![Tray Neo linked history tooltip](docs/history-chart.png)
-
-## Building from Source
-
-### Requirements
-
-- Windows
-- Visual Studio / MSBuild
-- The **Desktop development with C++** workload
-- MFC static library components
-- Windows 10 SDK or later
-
-The current project file targets the `v145` platform toolset. If your installation provides a different toolset, update **Platform Toolset** in the project properties before building.
-
-### One-command Build
+Install Visual Studio on Windows with Desktop development with C++, the v145 toolset, matching static MFC libraries and a Windows SDK. The repository includes the font subsets. Run these commands from the repository root in a Developer Command Prompt.
 
 ```bat
-git clone https://github.com/tiger2005/tray-neo.git
-cd tray-neo
-build.bat
+build.bat local
+msbuild tests\RenderSmoke.vcxproj /p:Configuration=Release /p:Platform=x64
+Bin\tests\RenderSmoke.exe
 ```
 
-`build.bat` builds both Win32 and x64 Release configurations. The output files are placed at:
+The local build skips PDBs and writes `TrayNeo.dll` to `Bin\local\Win32\plugins` and `Bin\local\x64\plugins`. Run `build.bat` for standard Release builds in `Bin\Release\plugins` and `Bin\x64\Release\plugins`.
 
-```text
-Win32: Bin\Release\plugins\TrayNeo.dll
-x64:   Bin\x64\Release\plugins\TrayNeo.dll
-```
+The [render tests](tests/RenderSmoke.cpp) use sample data to check configuration, language switching, layout at different display scales, charts and network colors. The same drawing code generates the screenshots above.
 
-When a GitHub Release is created, the workflow renames these artifacts to `TrayNeo-Win32.dll` and `TrayNeo-x64.dll` before uploading them.
+<details>
+<summary>How a reading reaches the taskbar</summary>
 
-## License
+TrafficMonitor calls [TMPluginGetInstance](src/TrayNeo.cpp) to obtain the plugin. On `DataRequired`, [MonitorPanel](src/MonitorPanel.cpp) reads six metrics and [MetricHistory](include/MetricHistory.h) stores the samples and computes the network averages.
 
-Tray Neo is released under the [MIT License](LICENSE).
+Tray Neo borrows the host’s drawing handle (HDC) only for the duration of each measurement or drawing call. [TrayStrip](src/TrayStrip.cpp) handles layout and drawing. On compatible GDI buffers, [TrayCache](src/TrayCache.cpp) reuses unchanged pixels. The settings preview uses the same renderer with sample data.
 
-Geist Mono is distributed under the SIL Open Font License; see [assets/OFL.txt](assets/OFL.txt).
+[OptionsDlg](src/OptionsDlg.cpp) manages pending edits, [OptionControls](src/OptionControls.cpp) draws the controls and [DataManager](src/DataManager.cpp) validates and saves settings. The interface uses native MFC, GDI and GDI+ drawing. The [Carbon implementation notes](docs/carbon.md) cover themes, motion, font subsetting and preview generation in Chinese.
 
-## Acknowledgments
+</details>
 
-- [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) for the plugin API and monitoring data
-- [tray-pulsy](https://github.com/feelgooder/tray-pulsy) for interface and chart inspiration
-- [Geist](https://vercel.com/geist/introduction) for the color and visual language
-- [Geist Mono](https://vercel.com/font) for the typeface used by the panel and charts
+## Credits and licenses
 
-Bug reports and feature suggestions are welcome in [Issues](https://github.com/tiger2005/tray-neo/issues).
+[TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) provides the plugin interface and monitoring data. [TrayPulsy](https://github.com/krissss/tray-pulsy) inspired the taskbar and chart layouts. The [Carbon Design System](https://carbondesignsystem.com/) guides the visual design and interactions.
+
+The source code uses the [MIT license](LICENSE). The [IBM Plex](https://github.com/IBM/plex) font subsets use [SIL OFL 1.1](assets/Plex-OFL.txt). Carbon icons use [Apache 2.0](assets/Carbon-Apache-2.0.txt). See the [asset notices](assets/NOTICE.md) for details.
+
+## About this project
+
+**For personal use only.** I built Tray Neo for my own Windows desktop. The default layout, spacing and thresholds reflect how I use it day to day.
+
+**AI disclosure.** I used the AI features built into Trae CN for much of the early development and maintenance. OpenAI Codex later helped with the interface redesign, rendering and memory optimizations, tests and documentation. The plugin runs locally, needs no AI service and sends no monitoring data to AI models.
