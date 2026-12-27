@@ -1,42 +1,46 @@
 #pragma once
 #include "PluginInterface.h"
 #include "MonitorPanel.h"
-#include <map>
+#include <chrono>
+#include <mutex>
+#include <vector>
 
 class CTrayNeo : public ITMPlugin
 {
 private:
-    CTrayNeo();
+    CTrayNeo() = default;
 
 public:
     static CTrayNeo& Instance();
-    HICON GetIcon(UINT id);
-    int DPI(int x, ITrafficMonitor::DPIType type = ITrafficMonitor::DPI_MAIN_WND);
+    static void ShowPanelOptions(HWND owner);
+    ~CTrayNeo();
+    bool IsChinese() const;
     ITrafficMonitor* GetApp() const { return m_app; }
+    void OnTrayFrame(const CRect& moving);
 
-    // 通过 ITMPlugin 继承
-    virtual IPluginItem* GetItem(int index) override;
-    virtual void DataRequired() override;
-    virtual const wchar_t* GetInfo(PluginInfoIndex index) override;
-    virtual OptionReturn ShowOptionsDialog(void* hParent) override;
-    virtual void OnExtenedInfo(ExtendedInfoIndex index, const wchar_t* data) override;
-    virtual void OnInitialize(ITrafficMonitor* pApp) override;
+    IPluginItem* GetItem(int index) override;
+    void DataRequired() override;
+    const wchar_t* GetInfo(PluginInfoIndex index) override;
+    OptionReturn ShowOptionsDialog(void* hParent) override;
+    void OnExtenedInfo(ExtendedInfoIndex index, const wchar_t* data) override;
+    void OnInitialize(ITrafficMonitor* pApp) override;
 
 private:
-    CMonitorPanel m_stacked_display_item;
+    CMonitorPanel m_panel;
     ITrafficMonitor* m_app{};
+    bool m_drawingTaskbar{};
+    PTP_TIMER m_saveTimer{};
+    PTP_TIMER m_frameTimer{};
+    std::mutex m_frameLock;
+    HWND m_frameWindow{};
+    CRect m_frameRect{ 0, 0, 0, 0 };
+    std::chrono::steady_clock::time_point m_lastPaint{}, m_retryAt{};
 
-    static CTrayNeo m_instance;
-    std::map<UINT, HICON> m_icon_map;
-
+    std::vector<HANDLE> m_fontHandles;
     void LoadEmbeddedFonts();   // 从 DLL 资源加载内嵌字体
+    void ApplyKpsSetting();
+    void StopFramesLocked();
+    static void CALLBACK RequestFrame(PTP_CALLBACK_INSTANCE, void* context, PTP_TIMER);
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-    __declspec(dllexport) ITMPlugin* TMPluginGetInstance();
-
-#ifdef __cplusplus
-}
-#endif
+extern "C" __declspec(dllexport) ITMPlugin* TMPluginGetInstance();

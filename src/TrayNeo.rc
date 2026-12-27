@@ -1,132 +1,23 @@
-// Microsoft Visual C++ generated resource script.
-//
 #include "resource.h"
-
-#define APSTUDIO_READONLY_SYMBOLS
-///////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 2 resource.
-//
 #include "winres.h"
-
-///////////////////////////////////////////////////////////////////////////////
-#undef APSTUDIO_READONLY_SYMBOLS
-
-///////////////////////////////////////////////////////////////////////////////
-// 中文(简体，中国) resources
-
-#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_CHS)
-LANGUAGE LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED
 #pragma code_page(65001)
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 
-#ifdef APSTUDIO_INVOKED
-///////////////////////////////////////////////////////////////////////////////
-//
-// TEXTINCLUDE
-//
+// Private UI fonts and their licenses.
+IDR_PLEX_SANS             8  "../assets/TrayNeoSans-Regular.ttf"
+IDR_PLEX_SANS_SEMIBOLD    8  "../assets/TrayNeoSans-SemiBold.ttf"
+IDR_PLEX_MONO             8  "../assets/TrayNeoMono-Regular.ttf"
+IDR_TRAY_SC               8  "../assets/TrayNeoSC-Regular.ttf"
+IDR_TRAY_SC_SEMIBOLD      8  "../assets/TrayNeoSC-SemiBold.ttf"
+201 RCDATA "../assets/Plex-OFL.txt"
+202 RCDATA "../assets/Carbon-Apache-2.0.txt"
 
-1 TEXTINCLUDE
+// One template. Native controls and labels are created in the chosen language.
+IDD_OPTIONS_DIALOG DIALOGEX 0, 0, 300, 340
+STYLE DS_SETFONT | WS_POPUP | WS_CLIPCHILDREN
+FONT 9, "Segoe UI", 400, 0, 0x0
 BEGIN
-    "resource.h\0"
 END
-
-2 TEXTINCLUDE
-BEGIN
-    "#include ""winres.h""\r\n"
-    "\0"
-END
-
-3 TEXTINCLUDE
-BEGIN
-    "\r\n"
-    "\0"
-END
-
-#endif    // APSTUDIO_INVOKED
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// Font (RT_FONT = 8)，嵌入 Geist Mono 字体
-//
-
-IDR_FONT_GEIST_LIGHT    8  "../assets/GeistMono-Light.otf"
-IDR_FONT_GEIST_REGULAR  8  "../assets/GeistMono-Regular.otf"
-IDR_FONT_GEIST_MEDIUM   8  "../assets/GeistMono-Medium.otf"
-IDR_FONT_GEIST_BOLD     8  "../assets/GeistMono-Bold.otf"
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// Dialog
-//
-
-IDD_OPTIONS_DIALOG DIALOGEX 0, 0, 210, 225
-STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Tray Neo 设置"
-FONT 9, "微软雅黑", 400, 0, 0x0
-BEGIN
-    GROUPBOX        "历史图表",IDC_STATIC,7,7,196,45
-    LTEXT           "记录时长",IDC_STATIC,15,23,40,10
-    COMBOBOX        IDC_HISTORY_DURATION_COMBO,60,21,130,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "选择 5 分钟及以上时降采样至 150 点，图表结果仅供参考",IDC_STATIC,15,37,185,8
-    GROUPBOX        "阈值设置",IDC_STATIC,7,52,196,112
-    LTEXT           "警告",IDC_STATIC,80,66,30,8
-    LTEXT           "严重",IDC_STATIC,135,66,30,8
-    LTEXT           "CPU",IDC_STATIC,15,80,45,10
-    EDITTEXT        IDC_THR_CPU_WARN,80,78,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_CPU_CRIT,135,78,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "GPU",IDC_STATIC,15,94,45,10
-    EDITTEXT        IDC_THR_GPU_WARN,80,92,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_GPU_CRIT,135,92,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "MEM",IDC_STATIC,15,108,45,10
-    EDITTEXT        IDC_THR_MEM_WARN,80,106,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_MEM_CRIT,135,106,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "HDD",IDC_STATIC,15,122,45,10
-    EDITTEXT        IDC_THR_HDD_WARN,80,120,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_HDD_CRIT,135,120,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "NET↓ (MB/s)",IDC_STATIC,15,136,55,10
-    EDITTEXT        IDC_THR_NETD_WARN,80,134,40,12,ES_AUTOHSCROLL
-    EDITTEXT        IDC_THR_NETD_CRIT,135,134,40,12,ES_AUTOHSCROLL
-    LTEXT           "NET↑ (MB/s)",IDC_STATIC,15,150,55,10
-    EDITTEXT        IDC_THR_NETU_WARN,80,148,40,12,ES_AUTOHSCROLL
-    EDITTEXT        IDC_THR_NETU_CRIT,135,148,40,12,ES_AUTOHSCROLL
-    CONTROL         "任务栏中将 100% 替换为 MAX",IDC_REPLACE_MAX_CHECK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,172,160,10
-    CONTROL         "图表中联动显示所有数值",IDC_LINKED_TOOLTIP_CHECK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,186,160,10
-    DEFPUSHBUTTON   "确定",IDOK,70,203,50,14
-    PUSHBUTTON      "取消",IDCANCEL,128,203,50,14
-END
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// DESIGNINFO
-//
-
-#ifdef APSTUDIO_INVOKED
-GUIDELINES DESIGNINFO
-BEGIN
-    IDD_OPTIONS_DIALOG, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 203
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 217
-    END
-END
-#endif    // APSTUDIO_INVOKED
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// AFX_DIALOG_LAYOUT
-//
-
-IDD_OPTIONS_DIALOG AFX_DIALOG_LAYOUT
-BEGIN
-    0
-END
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// Version
-//
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 0,2,2,0
@@ -160,118 +51,3 @@ BEGIN
         VALUE "Translation", 0x804, 1200
     END
 END
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// String Table
-//
-
-STRINGTABLE
-BEGIN
-    IDS_PLUGIN_NAME         "Tray Neo"
-    IDS_PLUGIN_DESCRIPTION  "Tray Neo - TrafficMonitor 插件，用于显示系统实时指标及历史图表。"
-END
-
-#endif    // 中文(简体，中国) resources
-///////////////////////////////////////////////////////////////////////////////
-
-
-///////////////////////////////////////////////////////////////////////////////
-// English (United States) resources
-
-#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
-LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
-#pragma code_page(65001)
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// Dialog
-//
-
-IDD_OPTIONS_DIALOG DIALOGEX 0, 0, 210, 225
-STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Tray Neo Settings"
-FONT 9, "Segoe UI", 400, 0, 0x0
-BEGIN
-    GROUPBOX        "History Chart",IDC_STATIC,7,7,196,45
-    LTEXT           "Record duration",IDC_STATIC,15,23,60,10
-    COMBOBOX        IDC_HISTORY_DURATION_COMBO,80,21,110,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "5 min+ downsamples to 150 points; accuracy not guaranteed",IDC_STATIC,15,37,185,8
-    GROUPBOX        "Thresholds",IDC_STATIC,7,52,196,112
-    LTEXT           "Warn",IDC_STATIC,80,66,30,8
-    LTEXT           "Critical",IDC_STATIC,130,66,40,8
-    LTEXT           "CPU",IDC_STATIC,15,80,45,10
-    EDITTEXT        IDC_THR_CPU_WARN,80,78,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_CPU_CRIT,135,78,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "GPU",IDC_STATIC,15,94,45,10
-    EDITTEXT        IDC_THR_GPU_WARN,80,92,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_GPU_CRIT,135,92,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "MEM",IDC_STATIC,15,108,45,10
-    EDITTEXT        IDC_THR_MEM_WARN,80,106,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_MEM_CRIT,135,106,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "HDD",IDC_STATIC,15,122,45,10
-    EDITTEXT        IDC_THR_HDD_WARN,80,120,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_THR_HDD_CRIT,135,120,40,12,ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "NET↓ (MB/s)",IDC_STATIC,15,136,55,10
-    EDITTEXT        IDC_THR_NETD_WARN,80,134,40,12,ES_AUTOHSCROLL
-    EDITTEXT        IDC_THR_NETD_CRIT,135,134,40,12,ES_AUTOHSCROLL
-    LTEXT           "NET↑ (MB/s)",IDC_STATIC,15,150,55,10
-    EDITTEXT        IDC_THR_NETU_WARN,80,148,40,12,ES_AUTOHSCROLL
-    EDITTEXT        IDC_THR_NETU_CRIT,135,148,40,12,ES_AUTOHSCROLL
-    CONTROL         "Replace 100% with MAX in taskbar",IDC_REPLACE_MAX_CHECK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,172,160,10
-    CONTROL         "Show all metrics linked in chart",IDC_LINKED_TOOLTIP_CHECK,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,15,186,160,10
-    DEFPUSHBUTTON   "OK",IDOK,70,203,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,128,203,50,14
-END
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// DESIGNINFO
-//
-
-#ifdef APSTUDIO_INVOKED
-GUIDELINES DESIGNINFO
-BEGIN
-    IDD_OPTIONS_DIALOG, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 203
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 217
-    END
-END
-#endif    // APSTUDIO_INVOKED
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// AFX_DIALOG_LAYOUT
-//
-
-IDD_OPTIONS_DIALOG AFX_DIALOG_LAYOUT
-BEGIN
-    0
-END
-
-///////////////////////////////////////////////////////////////////////////////
-//
-// String Table
-//
-
-STRINGTABLE
-BEGIN
-    IDS_PLUGIN_NAME         "Tray Neo"
-    IDS_PLUGIN_DESCRIPTION  "Tray Neo - A TrafficMonitor plugin for real-time system monitoring with historical charts."
-END
-
-#endif    // English (United States) resources
-///////////////////////////////////////////////////////////////////////////////
-
-
-#ifndef APSTUDIO_INVOKED
-///////////////////////////////////////////////////////////////////////////////
-//
-// Generated from the TEXTINCLUDE 3 resource.
-//
-
-///////////////////////////////////////////////////////////////////////////////
-#endif    // not APSTUDIO_INVOKED

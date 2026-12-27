@@ -1,44 +1,67 @@
 #pragma once
+#include "MetricHistory.h"
 #include <string>
-#include <map>
 
-#define g_data CDataManager::Instance()
+enum class UiLanguage { Auto, Chinese, English };
+
+struct TraySpacing
+{
+    int columns, afterGauge;
+};
+
+constexpr TraySpacing SpacingOptions[] = { {8, 12}, {12, 16}, {16, 24} };
+TraySpacing SpacingFor(int gap);
+
+struct Threshold
+{
+    double warning, critical;
+};
 
 struct SettingData
 {
-    int history_seconds{120};  // 历史记录最大时长（秒），默认2分钟
+    // Order follows metrics::Index. Usage is in percent, rates in MB/s.
+    std::array<Threshold, metrics::Count> thresholds{{
+        {70, 90}, {70, 90}, {80, 95}, {80, 95}, {1, 5}, {1, 5}
+    }};
+    std::array<double, 2> reference_mb_s{20., 5.};
+    int net_log_strength{50};
 
-    // 颜色阈值：[0]=CPU [1]=GPU [2]=MEM [3]=HDD [4]=NET↓ [5]=NET↑
-    // 百分比类(0-3) 值为百分比；网速类(4-5) 值为 MB/s（允许小数）
-    // 超过 warn 显示黄色，超过 crit 显示红色
-    double threshold_warn[6]{70, 70, 80, 80, 1, 1};
-    double threshold_crit[6]{90, 90, 95, 95, 5, 5};
+    static bool ParseThreshold(const wchar_t* text, int metric, double& value);
+    static bool ParseReference(const wchar_t* text, double& value);
+    static bool ParseLogStrength(const wchar_t* text, int& percent);
 
-    // Tray 显示
-    bool tray_replace_max{false};     // 将 100% 替换为 MAX
+    UiLanguage language{UiLanguage::Auto};
+    bool Chinese(LANGID host, LANGID system = GetUserDefaultUILanguage()) const
+    {
+        if (language != UiLanguage::Auto) return language == UiLanguage::Chinese;
+        return PRIMARYLANGID(PRIMARYLANGID(host) ? host : system) == LANG_CHINESE;
+    }
 
-    // 图表 tooltip
-    bool chart_linked_tooltip{false}; // true=联动显示所有指标，false=仅当前图表
+    static constexpr int AllColumns = (1 << metrics::Count) - 1;
+    int tray_columns{AllColumns};
+    int tray_gap{SpacingOptions[1].columns};
+    bool tray_replace_max{};
+    bool show_kps{};
+    bool Visible(int index) const { return (tray_columns & (1 << index)) != 0; }
+
+    // These two controls live in the history panel and save immediately.
+    int history_seconds{120};
+    bool chart_linked_tooltip{};
 };
 
 class CDataManager
 {
-private:
-    CDataManager();
+public:
     ~CDataManager();
-
-public:
-    static CDataManager& Instance();
-
-    void LoadConfig(const std::wstring& config_dir);
+    void LoadConfig(const std::wstring& configDir);
     void SaveConfig() const;
-    const CString& StringRes(UINT id);      //根据资源id获取一个字符串资源
+    void SaveChartOptions() const;
+    const std::wstring& GetConfigPath() const { return m_configPath; }
 
-public:
-    SettingData m_setting_data;
+    SettingData settings;
 
 private:
-    static CDataManager m_instance;
-    std::wstring m_config_path;
-    std::map<UINT, CString> m_string_table;
+    std::wstring m_configPath;
 };
+
+extern CDataManager g_data;

@@ -440,6 +440,18 @@ public:
      * @return 
      */
     virtual const wchar_t* GetStringRes(const wchar_t* key, const wchar_t* section) = 0;
+
+    /**
+     * @brief   获取主窗口的句柄
+     * @return
+     */
+    virtual void* GetMainWindowHwnd() = 0;
+
+    /**
+     * @brief   获取任务栏窗口的句柄。不显示任务栏窗口时，返回值为空
+     * @return
+     */
+    virtual void* GetTaskbarWindowHwnd() = 0;
 };
 
 
@@ -574,5 +586,9 @@ public:
 *     7       | 新增 ITMPlugin::OnInitialize 函数
 * -------------------------------------------------------------------------
 *     8       | 新增 IPluginItem::DrawItemEx, IPluginItem::IsDoubleLineExclusive 函数
+* -------------------------------------------------------------------------
+* ITrafficMonitor
+* -------------------------------------------------------------------------
+*     1       | 新增GetMainWindowHwnd、GetTaskbarWindowHwnd函数
 * -------------------------------------------------------------------------
 */

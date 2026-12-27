@@ -1,0 +1,249 @@
+#include "pch.h"
+#include "PanelPopup.h"
+#include "TrayNeo.h"
+
+BEGIN_MESSAGE_MAP(CPanelPopup, CWnd)
+    ON_WM_PAINT()
+    ON_WM_DESTROY()
+    ON_WM_ERASEBKGND()
+    ON_WM_TIMER()
+    ON_WM_KILLFOCUS()
+    ON_WM_GETDLGCODE()
+    ON_WM_KEYDOWN()
+    ON_WM_MOUSEMOVE()
+    ON_WM_MOUSELEAVE()
+    ON_WM_LBUTTONDOWN()
+    ON_WM_RBUTTONDOWN()
+    ON_WM_SETCURSOR()
+END_MESSAGE_MAP()
+
+namespace
+{
+    constexpr UINT_PTR RefreshTimer = 1, MotionTimer = 2;
+    using namespace panel::motion;
+}
+
+bool CPanelPopup::Open(HWND owner, CRect anchor, bool dark, bool zh, int dpi, int height)
+{
+    if (!::IsWindow(owner) || GetSafeHwnd()) return false;
+    MONITORINFO monitor{ sizeof(monitor) };
+    if (!GetMonitorInfo(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &monitor))
+        return false;
+    CRect work(monitor.rcWork);
+    CRect bar;
+    ::GetWindowRect(owner, &bar);
+    // Fit short displays and high scaling without losing the bottom controls.
+    const int fit = (std::min)(work.Width() * 96 / panel::WidthDp, work.Height() * 96 / height);
+    m_scale.dpi = (std::max)(1, (std::min)(dpi > 0 ? dpi : 96, fit));
+    const auto s = m_scale;
+    const int w = s(panel::WidthDp), h = s(height), gap = s(8);
+    int x = anchor.CenterPoint().x - w / 2;
+    int y = bar.top - h - gap;
+    if (bar.Height() > bar.Width())
+    {
+        x = bar.left > work.CenterPoint().x ? bar.left - gap - w : bar.right + gap;
+        y = anchor.CenterPoint().y - h / 2;
+    }
+    else if (y < work.top && bar.bottom + gap + h <= work.bottom)
+        y = bar.bottom + gap;
+    x = (std::max)(int(work.left), (std::min)(x, int(work.right) - w));
+    y = (std::max)(int(work.top), (std::min)(y, int(work.bottom) - h));
+
+    m_owner = owner;
+    m_anchor = anchor;
+    m_zh = zh;
+    m_colors = panel::Palette(dark);
+    m_fonts.Create(s, zh);
+    m_focus = Focus::None;
+    m_mouse = CPoint(-1, -1);
+    m_tracking = false;
+    m_progress = 1.;
+    m_motion = panel::motion::Enabled();
+    m_graphics.reset(new panel::GraphicsSession());
+    const CString cls = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW, ::LoadCursor(nullptr, IDC_ARROW));
+    const DWORD flags = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | (m_motion ? WS_EX_LAYERED : 0);
+    if (!CreateEx(flags, cls, L"Tray Neo", WS_POPUP, x, y, w, h, owner, 0))
+    {
+        m_graphics.reset();
+        return false;
+    }
+
+    Refresh();
+    SetTimer(RefreshTimer, 1000, nullptr);
+    m_fading = m_motion && ::SetLayeredWindowAttributes(m_hWnd, 0, 0, LWA_ALPHA);
+    if (m_motion && !m_fading)
+        ::SetWindowLongPtr(m_hWnd, GWL_EXSTYLE, flags & ~WS_EX_LAYERED);
+    if (m_fading && !SetTimer(MotionTimer, 15, nullptr))
+    {
+        ::SetLayeredWindowAttributes(m_hWnd, 0, 255, LWA_ALPHA);
+        m_fading = false;
+    }
+    m_shown = GetTickCount64();
+    ShowWindow(SW_SHOW);
+    if (GetSafeHwnd()) SetFocus();
+    return GetSafeHwnd() != nullptr;
+}
+
+void CPanelPopup::Close()
+{
+    if (GetSafeHwnd()) DestroyWindow();
+}
+
+void CPanelPopup::OpenSettings()
+{
+    // The transient popup closes on focus loss. Only the host can own the dialog.
+    HWND owner = m_owner;
+    Close();
+    CTrayNeo::ShowPanelOptions(owner);
+}
+
+void CPanelPopup::OnDestroy()
+{
+    KillTimer(RefreshTimer);
+    KillTimer(MotionTimer);
+    m_graphics.reset();
+    CWnd::OnDestroy();
+}
+
+CRect CPanelPopup::Client() const
+{
+    CRect r;
+    GetClientRect(r);
+    return r;
+}
+
+BOOL CPanelPopup::OnEraseBkgnd(CDC*) { return TRUE; }
+
+void CPanelPopup::OnPaint()
+{
+    CPaintDC target(this);
+    CRect r = Client();
+    if (r.IsRectEmpty()) return;
+    CDC dc;
+    CBitmap frame;
+    if (!dc.CreateCompatibleDC(&target) || !frame.CreateCompatibleBitmap(&target, r.Width(), r.Height()))
+        return;
+    auto* old = dc.SelectObject(&frame);
+    dc.SetBkMode(TRANSPARENT);
+    const panel::View view{ dc, r, m_scale, m_colors, m_fonts, m_mouse, m_zh };
+    Render(view);
+    if (m_focus == Focus::Settings || m_focus == Focus::Dismiss)
+    {
+        const panel::HeaderLayout actions(r, m_scale);
+        panel::FocusRing(dc, m_focus == Focus::Settings ? actions.settings : actions.close,
+                         m_scale(2), m_colors.focus);
+    }
+    dc.Draw3dRect(r, m_colors.border, m_colors.border);
+    target.BitBlt(0, 0, r.Width(), r.Height(), &dc, 0, 0, SRCCOPY);
+    dc.SelectObject(old);
+}
+
+void CPanelPopup::Animate(bool toggle)
+{
+    m_duration = toggle ? ToggleMs : SlideMs;
+    m_changed = GetTickCount64();
+    m_progress = (m_motion && SetTimer(MotionTimer, 15, nullptr)) ? 0. : 1.;
+    Invalidate(FALSE);
+}
+
+void CPanelPopup::OnTimer(UINT_PTR id)
+{
+    if (id == RefreshTimer)
+    {
+        Refresh();
+        Invalidate(FALSE);
+    }
+    else if (id == MotionTimer)
+    {
+        const ULONGLONG now = GetTickCount64();
+        if (m_fading)
+        {
+            const double a = Progress(now - m_shown, FadeMs, Easing::Entrance);
+            ::SetLayeredWindowAttributes(m_hWnd, 0, static_cast<BYTE>(255 * a + 0.5), LWA_ALPHA);
+            m_fading = a < 1.;
+        }
+        if (m_progress < 1.)
+        {
+            m_progress = Progress(now - m_changed, m_duration);
+            Invalidate(FALSE);
+        }
+        if (!m_fading && m_progress == 1.) KillTimer(MotionTimer);
+    }
+    else CWnd::OnTimer(id);
+}
+
+void CPanelPopup::OnKillFocus(CWnd* next)
+{
+    CWnd::OnKillFocus(next);
+    CPoint pt;
+    ::GetCursorPos(&pt);
+    // Let the matching item click toggle or switch the two panels.
+    if (next && next->GetSafeHwnd() == m_owner && m_anchor.PtInRect(pt)) return;
+    Close();
+}
+
+UINT CPanelPopup::OnGetDlgCode() { return DLGC_WANTALLKEYS; }
+
+void CPanelPopup::OnKeyDown(UINT code, UINT repeat, UINT flags)
+{
+    if (code == VK_ESCAPE) Close();
+    else if (code == VK_TAB)
+    {
+        const bool reverse = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        const Focus first = HasChartControls() ? Focus::Link : Focus::Settings;
+        const Focus last = HasChartControls() ? Focus::Tabs : Focus::Dismiss;
+        if (m_focus == Focus::None || m_focus == (reverse ? first : last))
+            m_focus = reverse ? last : first;
+        else
+            m_focus = Focus(int(m_focus) + (reverse ? -1 : 1));
+        Invalidate(FALSE);
+    }
+    else if ((code == VK_RETURN || code == VK_SPACE) && m_focus == Focus::Settings) OpenSettings();
+    else if ((code == VK_RETURN || code == VK_SPACE) && m_focus == Focus::Dismiss) Close();
+    else if (!Key(code)) CWnd::OnKeyDown(code, repeat, flags);
+}
+
+void CPanelPopup::OnMouseMove(UINT, CPoint point)
+{
+    if (!m_tracking)
+    {
+        TRACKMOUSEEVENT e{ sizeof(e), TME_LEAVE, m_hWnd, 0 };
+        m_tracking = ::TrackMouseEvent(&e) != FALSE;
+    }
+    if (m_mouse != point)
+    {
+        m_mouse = point;
+        Invalidate(FALSE);
+    }
+}
+
+void CPanelPopup::OnMouseLeave()
+{
+    m_tracking = false;
+    m_mouse = CPoint(-1, -1);
+    Invalidate(FALSE);
+}
+
+void CPanelPopup::OnLButtonDown(UINT, CPoint pt)
+{
+    const panel::HeaderLayout actions(Client(), m_scale);
+    if (actions.close.PtInRect(pt)) { Close(); return; }
+    if (actions.settings.PtInRect(pt)) { OpenSettings(); return; }
+    m_focus = Focus::None;
+    SetFocus();
+    Click(pt);
+    Invalidate(FALSE);
+}
+
+void CPanelPopup::OnRButtonDown(UINT, CPoint) { Close(); }
+
+BOOL CPanelPopup::OnSetCursor(CWnd*, UINT, UINT)
+{
+    CPoint pt;
+    ::GetCursorPos(&pt);
+    ScreenToClient(&pt);
+    const panel::HeaderLayout actions(Client(), m_scale);
+    const bool button = actions.close.PtInRect(pt) || actions.settings.PtInRect(pt);
+    ::SetCursor(::LoadCursor(nullptr, button || ActionAt(pt) ? IDC_HAND : IDC_ARROW));
+    return TRUE;
+}

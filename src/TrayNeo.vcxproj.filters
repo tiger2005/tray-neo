@@ -39,7 +39,13 @@
     <ClInclude Include="..\include\OptionsDlg.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="..\include\OptionControls.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="..\include\MonitorPanel.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\TrayStrip.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
     <ClInclude Include="..\include\MetricHistory.h">
@@ -49,6 +55,15 @@
       <Filter>PluginItems</Filter>
     </ClInclude>
     <ClInclude Include="..\include\CarbonIcons.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\PanelStyle.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\PanelPopup.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\HourlyKpsWnd.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
     <ClInclude Include="..\include\HistoryChartWnd.h">
@@ -68,10 +83,25 @@
     <ClCompile Include="OptionsDlg.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
+    <ClCompile Include="OptionControls.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
     <ClCompile Include="TrayNeo.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="MonitorPanel.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="TrayStrip.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="PanelStyle.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="PanelPopup.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="HourlyKpsWnd.cpp">
       <Filter>PluginItems</Filter>
     </ClCompile>
     <ClCompile Include="HistoryChartWnd.cpp">
