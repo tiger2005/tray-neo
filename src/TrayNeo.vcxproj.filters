@@ -42,6 +42,9 @@
     <ClInclude Include="..\include\MonitorPanel.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
+    <ClInclude Include="..\include\CarbonIcons.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
     <ClInclude Include="..\include\HistoryChartWnd.h">
       <Filter>PluginItems</Filter>
     </ClInclude>

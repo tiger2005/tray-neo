@@ -282,6 +282,7 @@
     <ClInclude Include="..\include\TrayNeo.h" />
     <ClInclude Include="..\include\resource.h" />
     <ClInclude Include="..\include\MonitorPanel.h" />
+    <ClInclude Include="..\include\CarbonIcons.h" />
     <ClInclude Include="..\include\HistoryChartWnd.h" />
   </ItemGroup>
   <ItemGroup>
