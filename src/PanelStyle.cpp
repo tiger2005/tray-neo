@@ -80,7 +80,8 @@ namespace panel
     GraphicsSession::GraphicsSession()
     {
         Gdiplus::GdiplusStartupInput input;
-        Gdiplus::GdiplusStartup(&m_token, &input, nullptr);
+        if (Gdiplus::GdiplusStartup(&m_token, &input, nullptr) != Gdiplus::Ok)
+            m_token = 0;
     }
 
     GraphicsSession::~GraphicsSession()

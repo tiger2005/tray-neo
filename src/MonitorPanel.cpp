@@ -111,6 +111,7 @@ int CMonitorPanel::OnMouseEvent(MouseEventType type, int x, int y, void* hWnd, i
     if (m_hourly) m_hourly->Close();
     if (m_chart) m_chart->Close();
     if (same) return 1;
+    if (!CTrayNeo::Instance().PreparePanel(owner)) return 0;
 
     CRect anchor = kps ? m_last_kps_rc : m_last_rc;
     ::MapWindowPoints(owner, nullptr, reinterpret_cast<POINT*>(&anchor), 2);

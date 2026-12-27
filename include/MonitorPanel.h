@@ -2,6 +2,7 @@
 #include "PluginInterface.h"
 #include "TrayStrip.h"
 #include "TrayCache.h"
+#include "PanelPopup.h"
 #include <memory>
 
 class CHistoryChartWnd;

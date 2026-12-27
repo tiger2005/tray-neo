@@ -8,6 +8,18 @@ namespace
 {
     constexpr DWORD FrameMs = 16;
 
+    // Our statically linked MFC has its own temporary handle maps. The
+    // host's idle loop does not empty them. Keep wrappers valid until the
+    // dialog (including nested modal calls) has finished using them.
+    class ModalTempMaps
+    {
+    public:
+        ModalTempMaps() { AfxLockTempMaps(); }
+        ~ModalTempMaps() { AfxUnlockTempMaps(); }
+        ModalTempMaps(const ModalTempMaps&) = delete;
+        ModalTempMaps& operator=(const ModalTempMaps&) = delete;
+    };
+
     void StartPeriodic(PTP_TIMER timer, DWORD periodMs)
     {
         const ULONGLONG due = -10000LL * periodMs;
@@ -96,8 +108,11 @@ void CTrayNeo::ShowPanelOptions(HWND owner)
 ITMPlugin::OptionReturn CTrayNeo::ShowOptionsDialog(void* hParent)
 {
     AFX_MANAGE_STATE(AfxGetStaticModuleState());
-    COptionsDlg dlg(CWnd::FromHandle(static_cast<HWND>(hParent)), m_app ? m_app->GetLanguageId() : 0,
-                    m_panel.Dark());
+    ModalTempMaps tempMaps;
+    HWND owner = static_cast<HWND>(hParent);
+    auto graphics = m_graphics.ForDialog(owner);
+    if (!graphics->Ready()) return OR_OPTION_UNCHANGED;
+    COptionsDlg dlg(CWnd::FromHandle(owner), m_app ? m_app->GetLanguageId() : 0, m_panel.Dark());
     dlg.m_data = g_data.settings;
     if (dlg.DoModal() == IDOK)
     {

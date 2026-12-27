@@ -17,6 +17,7 @@ public:
     bool IsChinese() const;
     ITrafficMonitor* GetApp() const { return m_app; }
     bool DrawingTaskbar() const { return m_drawingTaskbar; }
+    bool PreparePanel(HWND owner) { return m_graphics.Ensure(owner); }
     void OnTrayFrame(const CRect& moving);
 
     IPluginItem* GetItem(int index) override;
@@ -27,6 +28,7 @@ public:
     void OnInitialize(ITrafficMonitor* pApp) override;
 
 private:
+    CPanelGraphics m_graphics;
     CMonitorPanel m_panel;
     ITrafficMonitor* m_app{};
     bool m_drawingTaskbar{};

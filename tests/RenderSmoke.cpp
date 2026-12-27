@@ -241,6 +241,54 @@ static void CheckViews()
 }
 
 
+static void CheckPanelLifetime()
+{
+    CWnd owner;
+    CPanelGraphics graphics;
+    const auto cls = AfxRegisterWndClass(0);
+    CHECK(!graphics.Ensure(nullptr));
+    std::weak_ptr<panel::GraphicsSession> session;
+    {
+        auto scoped = graphics.ForDialog(nullptr);
+        CHECK(scoped->Ready());
+        session = scoped;
+    }
+    CHECK(session.expired());
+    CWnd manager;
+    CHECK(manager.CreateEx(0, cls, L"Test manager", WS_POPUP, 0, 0, 100, 30, nullptr, 0));
+    for (int i = 0; i < 3; ++i)
+    {
+        CHECK(owner.CreateEx(0, cls, L"Test owner", WS_POPUP, 0, 0, 100, 30, nullptr, 0));
+        // Open settings before a panel, then transfer the session to the taskbar.
+        session = graphics.ForDialog(manager.GetSafeHwnd());
+        CHECK(!session.expired() && session.lock()->Ready());
+        CHECK(graphics.Ensure(owner.GetSafeHwnd()));
+        CHECK(!::GetWindow(manager.GetSafeHwnd(), GW_CHILD));
+        HWND child = ::GetWindow(owner.GetSafeHwnd(), GW_CHILD);
+        CHECK(child && !::IsWindowVisible(child) && !::IsWindowEnabled(child));
+        CHECK(graphics.Ensure(owner.GetSafeHwnd()));
+        auto modal = graphics.ForDialog(manager.GetSafeHwnd());
+        CHECK(modal == session.lock());
+        CHECK(child == ::GetWindow(owner.GetSafeHwnd(), GW_CHILD) && !::GetWindow(child, GW_HWNDNEXT));
+        CHECK(owner.DestroyWindow() && !::IsWindow(child));
+        CHECK(!session.expired());
+        modal.reset();
+        CHECK(session.expired());
+    }
+    CHECK(manager.DestroyWindow());
+
+    CHourlyKpsWnd popup;
+    CHECK(popup.CreateEx(0, cls, L"Test", WS_POPUP, 0, 0, 100, 30, nullptr, 0));
+    HWND window = popup.GetSafeHwnd();
+    popup.SendMessage(WM_KILLFOCUS);
+    CHECK(popup.GetSafeHwnd() == window);
+    MSG pending{};
+    CHECK(::PeekMessageW(&pending, window, WM_APP, 0xbfff, PM_REMOVE));
+    ::DispatchMessageW(&pending);
+    CHECK(!popup.GetSafeHwnd());
+    popup.Close();
+}
+
 static void CheckHeader(int dpi)
 {
     const panel::Scale s{dpi};
@@ -296,6 +344,7 @@ int wmain(int argc, wchar_t** argv)
     CheckData();
     CheckConfig();
     CheckViews();
+    CheckPanelLifetime();
     for (int dpi : {96, 120, 144, 192}) CheckHeader(dpi);
     CheckTray();
     CheckTrayCache();

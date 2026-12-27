@@ -67,12 +67,13 @@ namespace panel
     void FocusRing(CDC& dc, CRect r, int thickness, COLORREF color);
     void Marker(CDC& dc, CPoint center, int radius, COLORREF color, COLORREF ring, int rim);
 
-    // Owns a single UI-thread GDI+ session while a popup is visible.
+    // One matched startup/shutdown pair for the UI or an offscreen test.
     class GraphicsSession
     {
     public:
         GraphicsSession();
         ~GraphicsSession();
+        bool Ready() const { return m_token != 0; }
         GraphicsSession(const GraphicsSession&) = delete;
         GraphicsSession& operator=(const GraphicsSession&) = delete;
     private:

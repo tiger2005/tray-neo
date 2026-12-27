@@ -44,7 +44,6 @@ private:
     static_assert(IDC_THRESHOLD_FIRST + StrengthField == IDC_LOG_STRENGTH, "Keep edit IDs contiguous");
     panel::Scale m_s{96};
     panel::Palette m_p;
-    panel::GraphicsSession m_graphics;
     COLORREF m_fieldColor;
     CBrush m_fieldBrush;
     // Cached at the current DPI. Changing the language only selects a set.

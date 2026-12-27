@@ -2,12 +2,64 @@
 #include "PanelPopup.h"
 #include "TrayNeo.h"
 
+namespace
+{
+    constexpr UINT FocusLeftMessage = WM_APP + 1;
+    constexpr UINT_PTR RefreshTimer = 1, MotionTimer = 2;
+    using namespace panel::motion;
+}
+
+BEGIN_MESSAGE_MAP(CPanelGraphics, CWnd)
+    ON_WM_DESTROY()
+END_MESSAGE_MAP()
+
+bool CPanelGraphics::Ensure(HWND owner)
+{
+    if (!owner || ::GetWindowThreadProcessId(owner, nullptr) != ::GetCurrentThreadId()) return false;
+    if (GetSafeHwnd() && ::GetParent(m_hWnd) == owner) return m_session != nullptr;
+
+    // If settings were opened first from a different host window, transfer
+    // the existing session to the panel owner without stopping GDI+.
+    auto session = m_session;
+    if (GetSafeHwnd() && !DestroyWindow()) return false;
+
+    // No rendering or input here. Windows destroys this zero-sized child
+    // when the host recreates its taskbar or exits.
+    const auto cls = AfxRegisterWndClass(0);
+    if (!CreateEx(WS_EX_NOPARENTNOTIFY, cls, L"", WS_CHILD | WS_DISABLED,
+                  0, 0, 0, 0, owner, nullptr))
+        return false;
+    if (!session) session = std::make_shared<panel::GraphicsSession>();
+    if (!session->Ready())
+    {
+        DestroyWindow();
+        return false;
+    }
+    m_session = std::move(session);
+    return true;
+}
+
+std::shared_ptr<panel::GraphicsSession> CPanelGraphics::ForDialog(HWND owner)
+{
+    // A modal loop can outlive the taskbar. Hold its own reference without
+    // changing an active panel's owner. Parentless hosts get a scoped session.
+    if (m_session || Ensure(owner)) return m_session;
+    return std::make_shared<panel::GraphicsSession>();
+}
+
+void CPanelGraphics::OnDestroy()
+{
+    m_session.reset();
+    CWnd::OnDestroy();
+}
+
 BEGIN_MESSAGE_MAP(CPanelPopup, CWnd)
     ON_WM_PAINT()
     ON_WM_DESTROY()
     ON_WM_ERASEBKGND()
     ON_WM_TIMER()
     ON_WM_KILLFOCUS()
+    ON_MESSAGE(FocusLeftMessage, &CPanelPopup::OnFocusLeft)
     ON_WM_GETDLGCODE()
     ON_WM_KEYDOWN()
     ON_WM_MOUSEMOVE()
@@ -17,15 +69,9 @@ BEGIN_MESSAGE_MAP(CPanelPopup, CWnd)
     ON_WM_SETCURSOR()
 END_MESSAGE_MAP()
 
-namespace
-{
-    constexpr UINT_PTR RefreshTimer = 1, MotionTimer = 2;
-    using namespace panel::motion;
-}
-
 bool CPanelPopup::Open(HWND owner, CRect anchor, bool dark, bool zh, int dpi, int height)
 {
-    if (!::IsWindow(owner) || GetSafeHwnd()) return false;
+    if (m_closing || !::IsWindow(owner) || GetSafeHwnd()) return false;
     MONITORINFO monitor{ sizeof(monitor) };
     if (!GetMonitorInfo(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &monitor))
         return false;
@@ -59,14 +105,10 @@ bool CPanelPopup::Open(HWND owner, CRect anchor, bool dark, bool zh, int dpi, in
     m_tracking = false;
     m_progress = 1.;
     m_motion = panel::motion::Enabled();
-    m_graphics.reset(new panel::GraphicsSession());
     const CString cls = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW, ::LoadCursor(nullptr, IDC_ARROW));
     const DWORD flags = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | (m_motion ? WS_EX_LAYERED : 0);
     if (!CreateEx(flags, cls, L"Tray Neo", WS_POPUP, x, y, w, h, owner, 0))
-    {
-        m_graphics.reset();
         return false;
-    }
 
     Refresh();
     SetTimer(RefreshTimer, 1000, nullptr);
@@ -86,7 +128,12 @@ bool CPanelPopup::Open(HWND owner, CRect anchor, bool dark, bool zh, int dpi, in
 
 void CPanelPopup::Close()
 {
-    if (GetSafeHwnd()) DestroyWindow();
+    // DestroyWindow can synchronously notify us of lost focus. The same
+    // C++ object survives the HWND and is reused by the next Open.
+    if (m_closing || !GetSafeHwnd()) return;
+    m_closing = true;
+    DestroyWindow();
+    m_closing = false;
 }
 
 void CPanelPopup::OpenSettings()
@@ -101,7 +148,6 @@ void CPanelPopup::OnDestroy()
 {
     KillTimer(RefreshTimer);
     KillTimer(MotionTimer);
-    m_graphics.reset();
     CWnd::OnDestroy();
 }
 
@@ -175,11 +221,18 @@ void CPanelPopup::OnTimer(UINT_PTR id)
 void CPanelPopup::OnKillFocus(CWnd* next)
 {
     CWnd::OnKillFocus(next);
+    if (m_closing || !GetSafeHwnd()) return;
     CPoint pt;
-    ::GetCursorPos(&pt);
     // Let the matching item click toggle or switch the two panels.
-    if (next && next->GetSafeHwnd() == m_owner && m_anchor.PtInRect(pt)) return;
-    Close();
+    if (next && next->GetSafeHwnd() == m_owner && ::GetCursorPos(&pt) && m_anchor.PtInRect(pt)) return;
+    // Let Windows finish transferring focus before destroying this HWND.
+    PostMessage(FocusLeftMessage);
+}
+
+LRESULT CPanelPopup::OnFocusLeft(WPARAM, LPARAM)
+{
+    if (::GetFocus() != GetSafeHwnd()) Close();
+    return 0;
 }
 
 UINT CPanelPopup::OnGetDlgCode() { return DLGC_WANTALLKEYS; }

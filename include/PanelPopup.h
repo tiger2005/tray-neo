@@ -2,6 +2,20 @@
 #include "PanelStyle.h"
 #include <memory>
 
+// The host has no plugin shutdown callback. Anchor the shared session to
+// the UI owner's lifetime, so GDI+ can stop before the DLL is unloaded.
+class CPanelGraphics final : private CWnd
+{
+public:
+    bool Ensure(HWND owner);
+    std::shared_ptr<panel::GraphicsSession> ForDialog(HWND owner);
+
+private:
+    DECLARE_MESSAGE_MAP()
+    afx_msg void OnDestroy();
+    std::shared_ptr<panel::GraphicsSession> m_session;
+};
+
 // Owned by the item, not by its HWND. A closed popup can be opened again.
 class CPanelPopup : public CWnd
 {
@@ -32,6 +46,7 @@ private:
     afx_msg BOOL OnEraseBkgnd(CDC*);
     afx_msg void OnTimer(UINT_PTR id);
     afx_msg void OnKillFocus(CWnd* next);
+    afx_msg LRESULT OnFocusLeft(WPARAM, LPARAM);
     afx_msg UINT OnGetDlgCode();
     afx_msg void OnKeyDown(UINT code, UINT repeat, UINT flags);
     afx_msg void OnMouseMove(UINT flags, CPoint point);
@@ -45,8 +60,7 @@ private:
     CRect m_anchor{};
     panel::Palette m_colors{ true };
     panel::Fonts m_fonts;
-    std::unique_ptr<panel::GraphicsSession> m_graphics;
-    bool m_zh{}, m_tracking{}, m_fading{};
+    bool m_zh{}, m_tracking{}, m_fading{}, m_closing{};
     int m_duration{};
     ULONGLONG m_shown{}, m_changed{};
     CPoint m_mouse{ -1, -1 };
