@@ -27,6 +27,13 @@ jobs:
           set "REPO_ROOT=%CD%"
           msbuild src\TrayNeo.vcxproj /t:Rebuild /p:Configuration=Release /p:Platform=${{ matrix.platform }} /p:SolutionDir="%REPO_ROOT%\\" /m /v:minimal
 
+      - name: Build native network reader
+        shell: cmd
+        run: |
+          msbuild src\NetworkReader.vcxproj /t:Rebuild /p:Configuration=Release /p:Platform=x64 /m /v:minimal
+          if errorlevel 1 exit /b 1
+          copy Bin\Release\plugins\TrayNeoNet-x64.exe TrayNeoNet-x64.exe
+
       - name: Prepare artifacts
         shell: cmd
         run: |
@@ -38,6 +45,10 @@ jobs:
             copy Bin\x64\Release\plugins\TrayNeo.pdb TrayNeo-x64.pdb
           )
 
+      - name: Bundle plugin with network reader
+        shell: pwsh
+        run: Compress-Archive -Path TrayNeo-${{ matrix.platform }}.dll,TrayNeoNet-x64.exe -DestinationPath TrayNeo-${{ matrix.platform }}.zip
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -45,6 +56,7 @@ jobs:
           path: |
             TrayNeo-${{ matrix.platform }}.dll
             TrayNeo-${{ matrix.platform }}.pdb
+            TrayNeo-${{ matrix.platform }}.zip
 
   release:
     needs: build
@@ -58,6 +70,8 @@ jobs:
       - name: Prepare release files
         run: |
           mkdir -p release
+          cp artifacts/TrayNeo-x64/TrayNeo-x64.zip release/TrayNeo-x64.zip
+          cp artifacts/TrayNeo-Win32/TrayNeo-Win32.zip release/TrayNeo-Win32.zip
           cp artifacts/TrayNeo-Win32/TrayNeo-Win32.dll release/TrayNeo-Win32.dll
           cp artifacts/TrayNeo-Win32/TrayNeo-Win32.pdb release/TrayNeo-Win32.pdb
           cp artifacts/TrayNeo-x64/TrayNeo-x64.dll release/TrayNeo-x64.dll
@@ -67,6 +81,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            release/TrayNeo-x64.zip
+            release/TrayNeo-Win32.zip
             release/TrayNeo-Win32.dll
             release/TrayNeo-Win32.pdb
             release/TrayNeo-x64.dll

@@ -75,6 +75,18 @@
     <ClInclude Include="..\include\KeyStats.h">
       <Filter>PluginItems</Filter>
     </ClInclude>
+    <ClInclude Include="..\include\NetworkCounters.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="HostNetwork.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="NetworkClient.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\include\AppUsage.h">
+      <Filter>PluginItems</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -114,6 +126,9 @@
       <Filter>PluginItems</Filter>
     </ClCompile>
     <ClCompile Include="KeyStats.cpp">
+      <Filter>PluginItems</Filter>
+    </ClCompile>
+    <ClCompile Include="AppUsage.cpp">
       <Filter>PluginItems</Filter>
     </ClCompile>
   </ItemGroup>

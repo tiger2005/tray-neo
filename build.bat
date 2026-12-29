@@ -25,6 +25,12 @@ echo MSBuild: %MSBUILD%
 
 set "VCPROJ=%REPO_ROOT%\src\TrayNeo.vcxproj"
 
+rem Both architectures use the native reader for per-interface accounting.
+set "LOCAL_READER=false"
+if /i "%~1"=="local" set "LOCAL_READER=true"
+"%MSBUILD%" "%REPO_ROOT%\src\NetworkReader.vcxproj" /nologo /t:Build /p:Configuration=Release /p:Platform=x64 /p:TrayNeoLocal=%LOCAL_READER% /m /v:minimal
+if errorlevel 1 exit /b 1
+
 rem "build.bat local" makes incremental builds without compiler or linker PDBs.
 if /i "%~1"=="local" (
     for %%P in (Win32 x64) do (
@@ -32,6 +38,8 @@ if /i "%~1"=="local" (
         "%MSBUILD%" "%VCPROJ%" /nologo /t:Build /p:Configuration=Release /p:Platform=%%P /p:TrayNeoLocal=true /m /v:minimal
         if errorlevel 1 exit /b 1
     )
+    copy /y "%REPO_ROOT%\Bin\local\Win32\plugins\TrayNeoNet-x64.exe" "%REPO_ROOT%\Bin\local\x64\plugins\TrayNeoNet-x64.exe" >nul
+    if errorlevel 1 exit /b 1
     exit /b 0
 )
 
@@ -53,6 +61,8 @@ if errorlevel 1 (
     echo Build failed: x64 Release
     exit /b 1
 )
+copy /y "%REPO_ROOT%\Bin\Release\plugins\TrayNeoNet-x64.exe" "%REPO_ROOT%\Bin\x64\Release\plugins\TrayNeoNet-x64.exe" >nul
+if errorlevel 1 exit /b 1
 echo Build OK: x64 Release
 
 echo.

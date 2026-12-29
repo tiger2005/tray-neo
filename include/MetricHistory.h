@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <ctime>
+#include <cstdint>
 #include <deque>
 #include <mutex>
 #include <vector>
@@ -11,6 +12,9 @@ namespace metrics
 {
     enum Index { Cpu, Gpu, Memory, Disk, Download, Upload, Count };
     using Readings = std::array<double, Count>;
+    // TrafficMonitor supports update intervals of 200 ms to 30 s.
+    // Allow for a late callback and whole-second timestamp rounding.
+    constexpr int MaxGap = 32;
     constexpr double BytesPerMB = 1024. * 1024.;
 
     // Five-second averages in bytes/s, ordered by Download and Upload.
@@ -20,6 +24,9 @@ namespace metrics
     {
         time_t time;
         Readings values;
+        int maxAge{ 2 }; // expected callback interval plus rounding tolerance
+
+        bool Fresh(time_t at) const { return time <= at && at - time <= maxAge; }
     };
 
     // Negative readings are missing sensors. Zero is a real measurement.
@@ -31,17 +38,33 @@ namespace metrics
     class History
     {
     public:
-        void Record(Sample sample)
+        void Record(Sample sample, std::uint64_t tick = 0)
         {
             std::lock_guard<std::mutex> guard(m_mutex);
             if (!m_samples.empty() && sample.time < m_samples.back().time)
                 m_samples.clear(); // system clock was set back
+            // The plugin API supplies callbacks, not the configured interval.
+            // Measure them independently of wall time and tolerate timer jitter.
+            if (m_lastTick && tick > m_lastTick && tick - m_lastTick <= MaxGap * 1000)
+            {
+                const int ms = int(tick - m_lastTick);
+                m_refreshMs = (std::max)(200, (std::min)(1000, (ms + 25) / 50 * 50));
+                sample.maxAge = (std::max)(2, (std::min)(MaxGap, (ms + 500) / 1000 + 1));
+                if (m_samples.size() == 1) m_samples.front().maxAge = sample.maxAge;
+            }
+            m_lastTick = tick;
             if (!m_samples.empty() && sample.time == m_samples.back().time)
                 m_samples.back() = sample;
             else
                 m_samples.push_back(sample);
             Trim(sample.time);
             UpdateNetworkLoad(sample.time);
+        }
+
+        int RefreshMs() const
+        {
+            std::lock_guard<std::mutex> guard(m_mutex);
+            return m_refreshMs;
         }
 
         bool Latest(Readings& out, NetworkLoad& load, time_t now) const
@@ -51,7 +74,8 @@ namespace metrics
             if (m_samples.empty() || m_samples.back().time > now)
                 return false;
             out = m_samples.back().values;
-            if (now - m_samples.back().time < AverageSeconds) load = m_load;
+            if (now - m_samples.back().time < AverageSeconds || m_samples.back().Fresh(now))
+                load = m_load;
             return true;
         }
 
@@ -92,6 +116,8 @@ namespace metrics
         mutable std::mutex m_mutex;
         std::deque<Sample> m_samples;
         NetworkLoad m_load{};
+        std::uint64_t m_lastTick{};
+        int m_refreshMs{ 1000 };
     };
 
     // Select the closest *actual* sample, not the index of a decimated point.
@@ -120,7 +146,7 @@ namespace metrics
             int lo = i, hi = i;
             const bool valid = Valid(samples[i].values[series]);
             while (++i < count && column(samples[i].time) == x &&
-                   samples[i].time - samples[i - 1].time <= 2 &&
+                   samples[i - 1].Fresh(samples[i].time) &&
                    Valid(samples[i].values[series]) == valid)
             {
                 if (samples[i].values[series] < samples[lo].values[series]) lo = i;

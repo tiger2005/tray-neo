@@ -293,6 +293,10 @@
     <ClInclude Include="..\include\HistoryChartWnd.h" />
     <ClInclude Include="..\include\HourlyKpsWnd.h" />
     <ClInclude Include="..\include\KeyStats.h" />
+    <ClInclude Include="..\include\AppUsage.h" />
+    <ClInclude Include="..\include\NetworkCounters.h" />
+    <ClInclude Include="NetworkClient.h" />
+    <ClInclude Include="HostNetwork.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DataManager.cpp" />
@@ -315,6 +319,7 @@
     <ClCompile Include="HistoryChartWnd.cpp" />
     <ClCompile Include="HourlyKpsWnd.cpp" />
     <ClCompile Include="KeyStats.cpp" />
+    <ClCompile Include="AppUsage.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TrayNeo.rc" />
