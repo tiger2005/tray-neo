@@ -68,6 +68,48 @@ static void Render(bool dark, int dpi, bool linked, bool zh, const CString& stem
     bar.dc.Draw3dRect(hr, p.border, p.border);
     bar.Save(stem + L"-hourly.png");
 
+    hourly.calendar = true;
+    hourly.activity.today = int(_mkgmtime(&date) / 86400);
+    for (int i = 0; i < 25; ++i)
+        if (i != 7)
+            hourly.activity.days[hourly.activity.today - i] = i == 0 ? hourly.counts.day :
+                (i % 8 == 4 ? 0 : 750 + (i * 3849 + i * i * 433) % 26539);
+    Canvas calendar(hr.Width(), hr.Height(), p.surface);
+    hourly.Draw({calendar.dc, hr, s, p, fonts, {-1,-1}, zh});
+    calendar.dc.Draw3dRect(hr, p.border, p.border);
+    calendar.Save(stem + L"-calendar.png");
+
+    for (int row = 0; row < usage::Charts; ++row)
+    {
+        usage::Timeline apps;
+        usage::Frame frame;
+        const bool net = row == metrics::Download;
+        frame.time = net ? now - 85 : now;
+        auto& rank = frame.lists[row];
+        rank.status = usage::Status::Ready;
+        const wchar_t* names[] = { L"msedge.exe", L"Code.exe", L"OneDrive.exe", L"explorer.exe", L"Teams.exe" };
+        const int processes[] = { 16, 8, 2, 1, 4 };
+        const double main[] = { 16.7, 6.8, 4.9, 2.1, 1.2 };
+        const double recv[] = { 10326822, 752103, 602037, 84122, 18290 };
+        const double send[] = { 61823, 28721, 79832, 211, 13412 };
+        for (int i = 0; i < usage::Top; ++i)
+        {
+            double amount = row == metrics::Memory ? main[i]*156748321 : main[i];
+            if (row == metrics::Gpu) amount *= .4;
+            if (net || row == metrics::Disk) amount = recv[i];
+            rank.rows.push_back({names[i], processes[i], amount, row >= metrics::Disk ? send[i] : 0.});
+        }
+        apps.Publish(std::move(frame));
+        Canvas details(r.Width(), r.Height(), p.layer);
+        const CPoint point = net ? CPoint(layout.axis.left + MulDiv(35,layout.axis.Width(),120),s(120))
+                                 : CPoint(-1,-1);
+        graph.Draw({details.dc, r, s, p, fonts, point, zh}, linked, 2, net ? 1. : 0., {row, &apps});
+        details.dc.Draw3dRect(r,p.border,p.border);
+        CString path;
+        path.Format(L"%s-detail%d.png", stem.GetString(), row);
+        details.Save(path);
+    }
+
     TrayStrip strip;
     SettingData cfg;
     // Wide spacing plus a full KPS cell can exceed 368 DIP after GDI rounding.

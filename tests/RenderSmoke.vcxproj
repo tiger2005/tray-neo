@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Release|x64">
       <Configuration>Release</Configuration>
       <Platform>x64</Platform>
@@ -21,6 +25,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
     <OutDir>$(ProjectDir)..\Bin\tests\</OutDir>
+    <OutDir Condition="'$(Platform)'=='Win32'">$(ProjectDir)..\Bin\tests\Win32\</OutDir>
     <IntDir>$(OutDir)obj\</IntDir>
     <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
@@ -51,16 +56,23 @@
     <ClInclude Include="RenderTest.h" />
     <ClCompile Include="RenderSmoke.cpp" />
     <ClCompile Include="OptionsChecks.cpp" />
+    <ClCompile Include="ActivityChecks.cpp" />
     <ClCompile Include="TrayChecks.cpp" />
     <ClCompile Include="TrayCacheChecks.cpp" />
     <ClCompile Include="RenderPreviews.cpp" />
     <ClCompile Include="..\src\PanelStyle.cpp" />
     <ClCompile Include="..\src\PanelPopup.cpp" />
     <ClCompile Include="..\src\HistoryChartWnd.cpp" />
+    <ClCompile Include="..\src\AppUsage.cpp" />
+    <ClCompile Include="..\src\KeyStats.cpp" />
     <ClCompile Include="..\src\HourlyKpsWnd.cpp" />
     <ClCompile Include="..\src\TrayCache.cpp" />
     <ClCompile Include="..\src\TrayStrip.cpp" />
     <ClCompile Include="..\src\DataManager.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="BuildNetworkReader" AfterTargets="Build" Condition="'$(Platform)'=='Win32'">
+    <MSBuild Projects="..\src\NetworkReader.vcxproj"
+             Properties="Configuration=Release;Platform=x64;OutDir=$(OutDir)" />
+  </Target>
 </Project>

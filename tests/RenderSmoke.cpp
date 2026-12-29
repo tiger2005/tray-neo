@@ -9,9 +9,6 @@
 // No host instance or live input is needed for window dispatch checks.
 static int settingsRequests{};
 void CTrayNeo::ShowPanelOptions(HWND) { ++settingsRequests; }
-CKeyStats& CKeyStats::Instance() { std::abort(); }
-std::vector<unsigned long long> CKeyStats::GetHourlyKps() const { std::abort(); }
-CKeyStats::PeriodCounts CKeyStats::GetPeriodCounts() const { std::abort(); }
 
 static CWinApp app;
 
@@ -42,6 +39,20 @@ static void CheckData()
     metrics::Readings current;
     metrics::NetworkLoad load{};
     CHECK(!history.Latest(current, load, 1));
+    metrics::History cadence;
+    cadence.Record({10, {}}, 100);
+    cadence.Record({10, {31.}}, 300);
+    cadence.Snapshot(frames, 10, 30);
+    CHECK(cadence.RefreshMs() == 200 && frames.size() == 1 && frames[0].values[0] == 31.);
+    cadence.Record({16, {}}, 6300);
+    cadence.Record({22, {}}, 12300);
+    cadence.Snapshot(frames, 22, 30);
+    CHECK(cadence.RefreshMs() == 1000 && frames.back().Fresh(28) && !frames.back().Fresh(30));
+    CHECK(frames[1].Fresh(22) && !frames[1].Fresh(32));
+    cadence.Record({52, {}}, 42300);
+    cadence.Record({82, {}}, 72300);
+    cadence.Snapshot(frames, 82, 60);
+    CHECK(frames.back().Fresh(112) && !frames.back().Fresh(115));
     for (int i = 1; i <= 3710; ++i)
         history.Record({ i, { 5., 0., 0., 0., i == 2111 ? 900. : 0., 4. } });
     history.Record({3710, {88., 9.}});
@@ -156,13 +167,11 @@ static void CheckViews()
     CHECK(graph.HitTest(layout, CPoint(plot.left - 1, plot.top), metrics::Download) == -1);
 
     // Dispatch into a private, never-shown test HWND without a running host.
-    struct Probe : CHistoryChartWnd
-    {
-        using CHistoryChartWnd::CHistoryChartWnd;
-        using CHistoryChartWnd::Click;
-        using CHistoryChartWnd::ActionAt;
+    CHistoryChartWnd popup(history);
+    auto click = [&](CPoint pt) {
+        popup.SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(pt.x, pt.y));
+        popup.SendMessage(WM_LBUTTONUP, 0, MAKELPARAM(pt.x, pt.y));
     };
-    Probe popup(history);
     const auto cls = AfxRegisterWndClass(0);
     CHECK(popup.CreateEx(0, cls, L"Tray Neo test", WS_POPUP, 0, 0,
                          bounds.Width(), bounds.Height(), nullptr, 0));
@@ -174,14 +183,13 @@ static void CheckViews()
     g_data.LoadConfig(L"");
     CHECK(cfg.history_seconds == 90 && ranges::Preset(90) == -1);
     CHECK(ranges::Step(90, false) == 60 && ranges::Step(90, true) == 120);
-    popup.Click(layout.link.CenterPoint());
+    click(layout.link.CenterPoint());
     g_data.LoadConfig(L"");
     CHECK(!cfg.chart_linked_tooltip && cfg.history_seconds == 90);
     for (int i = 0; i < ranges::Count; ++i)
     {
         auto pt = layout.tab[i].CenterPoint();
-        CHECK(popup.ActionAt(pt));
-        popup.Click(pt);
+        click(pt);
         CHECK(cfg.history_seconds == ranges::All[i].seconds);
     }
     auto key = [&](UINT v) { popup.SendMessage(WM_KEYDOWN, v, 1); };
@@ -191,8 +199,15 @@ static void CheckViews()
     CHECK(cfg.history_seconds == 3600);
     key(VK_TAB);
     key(VK_SPACE);
+    CHECK(popup.DetailRow() == metrics::Cpu);
+    key(VK_UP);
+    CHECK(popup.DetailRow() == metrics::Download);
+    key(VK_ESCAPE);
+    CHECK(popup.GetSafeHwnd() && popup.DetailRow() == -1);
+    key(VK_TAB);
+    key(VK_SPACE);
     CHECK(cfg.chart_linked_tooltip);
-    popup.Click(layout.link.CenterPoint());
+    click(layout.link.CenterPoint());
     CHECK(!cfg.chart_linked_tooltip);
     key('L');
     CHECK(cfg.chart_linked_tooltip);
@@ -211,10 +226,19 @@ static void CheckViews()
         };
         const int before = settingsRequests;
         create();
-        panel->SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(actions.settings.left+1, 24));
+        const LPARAM gear = MAKELPARAM(actions.settings.left+1, 24);
+        const LPARAM close = MAKELPARAM(actions.close.left+1, 24);
+        panel->SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(actions.close.left-1, 24));
+        panel->SendMessage(WM_LBUTTONUP, 0, close);
+        CHECK(panel->GetSafeHwnd() && settingsRequests == before);
+        panel->SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, gear);
+        CHECK(panel->GetSafeHwnd() && settingsRequests == before);
+        panel->SendMessage(WM_LBUTTONUP, 0, gear);
         CHECK(!panel->GetSafeHwnd() && settingsRequests == before+1);
         create();
-        panel->SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(actions.close.left+1, 24));
+        panel->SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, close);
+        CHECK(panel->GetSafeHwnd());
+        panel->SendMessage(WM_LBUTTONUP, 0, close);
         CHECK(!panel->GetSafeHwnd() && settingsRequests == before+1);
     }
     CHECK(hourly.CreateEx(0, cls, L"Test", WS_POPUP, 0, 0, bounds.Width(), HourlyView::Height, nullptr, 0));
@@ -345,6 +369,7 @@ int wmain(int argc, wchar_t** argv)
     CheckConfig();
     CheckViews();
     CheckPanelLifetime();
+    CheckActivity(argc == 2 && CString(argv[1]) == L"--sample");
     for (int dpi : {96, 120, 144, 192}) CheckHeader(dpi);
     CheckTray();
     CheckTrayCache();
