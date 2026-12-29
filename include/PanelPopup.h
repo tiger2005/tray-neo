@@ -25,12 +25,23 @@ public:
 
 protected:
     virtual void Refresh() = 0;
+    virtual int RefreshMs() const { return 1000; }
     virtual void Render(const panel::View& view) const = 0;
-    virtual void Click(CPoint) {}
+    enum class Part { None, Settings, Close, Tab, Link, Row, Background, Hour, Day, Previous, Next };
+    struct Target
+    {
+        Part part{ Part::None };
+        int index{};
+        bool operator==(Target other) const { return part == other.part && index == other.index; }
+    };
+    virtual Target ContentAt(CPoint) const = 0;
+    virtual void Activate(Target target) = 0;
     virtual bool Key(UINT) { return false; }
-    virtual bool ActionAt(CPoint) const { return false; }
-    virtual bool HasChartControls() const { return false; }
-    enum class Focus { None, Link, Settings, Dismiss, Tabs };
+    virtual void PanelVisible(bool) {}
+    enum class Focus { None, Link, Settings, Dismiss, Tabs, Content, Background };
+    virtual Focus FirstFocus() const { return Focus::Settings; }
+    virtual Focus LastFocus() const { return Focus::Dismiss; }
+    void ClearPointer() { m_mouse = CPoint(-1, -1); }
     Focus m_focus{ Focus::None };
     void Animate(bool toggle);
     CRect Client() const;
@@ -52,16 +63,24 @@ private:
     afx_msg void OnMouseMove(UINT flags, CPoint point);
     afx_msg void OnMouseLeave();
     afx_msg void OnLButtonDown(UINT flags, CPoint point);
+    afx_msg void OnLButtonUp(UINT flags, CPoint point);
+    afx_msg void OnCaptureChanged(CWnd* next);
+    afx_msg void OnCancelMode();
     afx_msg void OnRButtonDown(UINT flags, CPoint point);
     afx_msg BOOL OnSetCursor(CWnd*, UINT, UINT);
 
+    Target TargetAt(CPoint pt) const;
+    void CancelPress();
+    void CheckDrag(CPoint pt);
+    Target m_pressed{};
+    CRect m_clickArea;
     void OpenSettings();
     HWND m_owner{};
     CRect m_anchor{};
     panel::Palette m_colors{ true };
     panel::Fonts m_fonts;
     bool m_zh{}, m_tracking{}, m_fading{}, m_closing{};
-    int m_duration{};
+    int m_duration{}, m_refreshMs{};
     ULONGLONG m_shown{}, m_changed{};
     CPoint m_mouse{ -1, -1 };
 };

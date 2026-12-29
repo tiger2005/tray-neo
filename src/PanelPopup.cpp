@@ -65,6 +65,9 @@ BEGIN_MESSAGE_MAP(CPanelPopup, CWnd)
     ON_WM_MOUSEMOVE()
     ON_WM_MOUSELEAVE()
     ON_WM_LBUTTONDOWN()
+    ON_WM_LBUTTONUP()
+    ON_WM_CAPTURECHANGED()
+    ON_WM_CANCELMODE()
     ON_WM_RBUTTONDOWN()
     ON_WM_SETCURSOR()
 END_MESSAGE_MAP()
@@ -110,8 +113,10 @@ bool CPanelPopup::Open(HWND owner, CRect anchor, bool dark, bool zh, int dpi, in
     if (!CreateEx(flags, cls, L"Tray Neo", WS_POPUP, x, y, w, h, owner, 0))
         return false;
 
+    PanelVisible(true);
     Refresh();
-    SetTimer(RefreshTimer, 1000, nullptr);
+    m_refreshMs = RefreshMs();
+    SetTimer(RefreshTimer, m_refreshMs, nullptr);
     m_fading = m_motion && ::SetLayeredWindowAttributes(m_hWnd, 0, 0, LWA_ALPHA);
     if (m_motion && !m_fading)
         ::SetWindowLongPtr(m_hWnd, GWL_EXSTYLE, flags & ~WS_EX_LAYERED);
@@ -146,6 +151,8 @@ void CPanelPopup::OpenSettings()
 
 void CPanelPopup::OnDestroy()
 {
+    CancelPress();
+    PanelVisible(false);
     KillTimer(RefreshTimer);
     KillTimer(MotionTimer);
     CWnd::OnDestroy();
@@ -196,6 +203,9 @@ void CPanelPopup::OnTimer(UINT_PTR id)
 {
     if (id == RefreshTimer)
     {
+        const int interval = RefreshMs();
+        if (interval != m_refreshMs && SetTimer(RefreshTimer, interval, nullptr))
+            m_refreshMs = interval;
         Refresh();
         Invalidate(FALSE);
     }
@@ -220,6 +230,7 @@ void CPanelPopup::OnTimer(UINT_PTR id)
 
 void CPanelPopup::OnKillFocus(CWnd* next)
 {
+    CancelPress();
     CWnd::OnKillFocus(next);
     if (m_closing || !GetSafeHwnd()) return;
     CPoint pt;
@@ -239,12 +250,13 @@ UINT CPanelPopup::OnGetDlgCode() { return DLGC_WANTALLKEYS; }
 
 void CPanelPopup::OnKeyDown(UINT code, UINT repeat, UINT flags)
 {
-    if (code == VK_ESCAPE) Close();
+    CancelPress();
+    if (code == VK_ESCAPE) { if (!Key(code)) Close(); }
     else if (code == VK_TAB)
     {
         const bool reverse = (::GetKeyState(VK_SHIFT) & 0x8000) != 0;
-        const Focus first = HasChartControls() ? Focus::Link : Focus::Settings;
-        const Focus last = HasChartControls() ? Focus::Tabs : Focus::Dismiss;
+        const Focus first = FirstFocus();
+        const Focus last = LastFocus();
         if (m_focus == Focus::None || m_focus == (reverse ? first : last))
             m_focus = reverse ? last : first;
         else
@@ -258,6 +270,7 @@ void CPanelPopup::OnKeyDown(UINT code, UINT repeat, UINT flags)
 
 void CPanelPopup::OnMouseMove(UINT, CPoint point)
 {
+    CheckDrag(point);
     if (!m_tracking)
     {
         TRACKMOUSEEVENT e{ sizeof(e), TME_LEAVE, m_hWnd, 0 };
@@ -277,14 +290,64 @@ void CPanelPopup::OnMouseLeave()
     Invalidate(FALSE);
 }
 
+CPanelPopup::Target CPanelPopup::TargetAt(CPoint pt) const
+{
+    const auto bounds = Client();
+    if (!bounds.PtInRect(pt)) return {};
+    const panel::HeaderLayout actions(bounds, m_scale);
+    if (actions.close.PtInRect(pt)) return {Part::Close};
+    if (actions.settings.PtInRect(pt)) return {Part::Settings};
+    return ContentAt(pt);
+}
+
+void CPanelPopup::CancelPress()
+{
+    m_pressed = {};
+    if (m_hWnd && ::GetCapture() == m_hWnd) ::ReleaseCapture();
+}
+
+void CPanelPopup::OnCaptureChanged(CWnd* next)
+{
+    m_pressed = {};
+    CWnd::OnCaptureChanged(next);
+}
+
+void CPanelPopup::OnCancelMode()
+{
+    CancelPress();
+    CWnd::OnCancelMode();
+}
+
+void CPanelPopup::CheckDrag(CPoint pt)
+{
+    // Keep capture until button-up so a cancelled drag cannot click the taskbar.
+    if (m_pressed.part != Part::None && !m_clickArea.PtInRect(pt)) m_pressed = {};
+}
+
 void CPanelPopup::OnLButtonDown(UINT, CPoint pt)
 {
-    const panel::HeaderLayout actions(Client(), m_scale);
-    if (actions.close.PtInRect(pt)) { Close(); return; }
-    if (actions.settings.PtInRect(pt)) { OpenSettings(); return; }
-    m_focus = Focus::None;
+    const auto target = TargetAt(pt);
+    if (target.part == Part::None) return;
     SetFocus();
-    Click(pt);
+    SetCapture();
+    if (::GetCapture() != m_hWnd) return;
+    const int dx = (std::max)(1, ::GetSystemMetricsForDpi(SM_CXDRAG, m_scale.dpi));
+    const int dy = (std::max)(1, ::GetSystemMetricsForDpi(SM_CYDRAG, m_scale.dpi));
+    m_clickArea.SetRect(pt.x - dx, pt.y - dy, pt.x + dx + 1, pt.y + dy + 1);
+    m_pressed = target;
+}
+
+void CPanelPopup::OnLButtonUp(UINT, CPoint pt)
+{
+    if (::GetCapture() != m_hWnd) return;
+    CheckDrag(pt);
+    const Target target = m_pressed;
+    CancelPress();
+    if (!GetSafeHwnd() || target.part == Part::None || !(target == TargetAt(pt))) return;
+    if (target.part == Part::Close) { Close(); return; }
+    if (target.part == Part::Settings) { OpenSettings(); return; }
+    m_focus = Focus::None;
+    Activate(target);
     Invalidate(FALSE);
 }
 
@@ -295,8 +358,6 @@ BOOL CPanelPopup::OnSetCursor(CWnd*, UINT, UINT)
     CPoint pt;
     ::GetCursorPos(&pt);
     ScreenToClient(&pt);
-    const panel::HeaderLayout actions(Client(), m_scale);
-    const bool button = actions.close.PtInRect(pt) || actions.settings.PtInRect(pt);
-    ::SetCursor(::LoadCursor(nullptr, button || ActionAt(pt) ? IDC_HAND : IDC_ARROW));
+    ::SetCursor(::LoadCursor(nullptr, TargetAt(pt).part == Part::None ? IDC_ARROW : IDC_HAND));
     return TRUE;
 }

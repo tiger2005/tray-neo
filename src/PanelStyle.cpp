@@ -206,6 +206,18 @@ namespace panel
         return result;
     }
 
+    void Chevron(CDC& dc, CPoint center, Scale s, bool right, COLORREF color)
+    {
+        Gdiplus::Graphics g(dc.m_hDC);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        Gdiplus::Pen pen(Gdiplus::Color(GetRValue(color), GetGValue(color), GetBValue(color)),
+                         1.25f * s.dpi / 96);
+        const int dx = right ? s(2) : -s(2);
+        Gdiplus::Point line[] = { {center.x - dx, center.y - s(4)}, {center.x + dx, center.y},
+                                   {center.x - dx, center.y + s(4)} };
+        g.DrawLines(&pen, line, 3);
+    }
+
     void FocusRing(CDC& dc, CRect r, int thickness, COLORREF color)
     {
         for (int i = 0; i < thickness; ++i)
@@ -235,7 +247,7 @@ namespace panel
         link.SetRect(settings.left - s(92), 1, settings.left, close.bottom);
     }
 
-    void View::Header(const CString& titleText, const CString& period, bool bars, bool live) const
+    void View::Header(const CString& titleText, const CString& period, bool bars, bool live, int actionsWidth) const
     {
         const auto& p = colors;
         const int h = s(48), y = h / 2;
@@ -251,6 +263,7 @@ namespace panel
         const int right = actions.settings.left - s(16);
         Line(dc, actions.settings.left, s(16), 1, s(16), p.border);
         int left = period.IsEmpty() ? actions.link.left : right - Width(dc, fonts.caption, period);
+        if (actionsWidth) left = actions.settings.left - actionsWidth;
         Text(dc, fonts.caption, period, CRect(left - 1, 0, right, h), p.secondary, DT_RIGHT);
         if (live)
         {

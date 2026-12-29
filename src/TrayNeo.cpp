@@ -125,8 +125,11 @@ ITMPlugin::OptionReturn CTrayNeo::ShowOptionsDialog(void* hParent)
         g_data.SaveConfig();
         if (kpsChanged)
         {
+            const auto& path = g_data.GetConfigPath();
             if (!data.show_kps) m_panel.CloseKpsPopup();
+            else if (!path.empty()) CKeyStats::Instance().LoadHourlyFromIni(path.c_str());
             ApplyKpsSetting();
+            if (!data.show_kps && !path.empty()) CKeyStats::Instance().SaveHourlyToIni(path.c_str());
         }
         return ITMPlugin::OR_OPTION_CHANGED;
     }
@@ -142,6 +145,7 @@ void CTrayNeo::OnExtenedInfo(ExtendedInfoIndex index, const wchar_t* data)
         break;
     case ITMPlugin::EI_CONFIG_DIR:
         g_data.LoadConfig(data ? data : L"");
+        m_panel.ConfigDirectory(data);
         // 仅在开启 KPS 时恢复 24 小时桶（关闭时不读取也不统计任何按键）
         if (g_data.settings.show_kps)
         {

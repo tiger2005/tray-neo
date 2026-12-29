@@ -64,6 +64,7 @@ namespace panel
     Rate Speed(double bytes, bool compact);
     CString Percent(double value, bool replaceMax = false);
     CString Clock(time_t t);
+    void Chevron(CDC& dc, CPoint center, Scale s, bool right, COLORREF color);
     void FocusRing(CDC& dc, CRect r, int thickness, COLORREF color);
     void Marker(CDC& dc, CPoint center, int radius, COLORREF color, COLORREF ring, int rim);
 
@@ -96,7 +97,7 @@ namespace panel
         CPoint mouse;
         bool zh;
         const wchar_t* Label(const wchar_t* cn, const wchar_t* en) const { return zh ? cn : en; }
-        void Header(const CString& title, const CString& period, bool bars, bool live = true) const;
+        void Header(const CString& title, const CString& period, bool bars, bool live = true, int actionsWidth = 0) const;
         void TimeTag(CPoint center, const CString& text, const CRect& limits) const;
     };
 }

@@ -9,7 +9,7 @@
 // 不使用全局键盘钩子：不注入其他进程、不参与系统输入链，也就不会被
 // LowLevelHooksTimeout 静默摘钩，且不会触发基于 SetWindowsHookEx 的主动防御规则
 // - 每秒按键数（KPS）
-// - 每个按键的累计触发次数（供后续功能使用）
+// - 最近 366 个本地日历日的总次数，不保留各键计数
 // - 24 小时整点按键计数柱状图数据
 class CKeyStats
 {
@@ -28,7 +28,14 @@ public:
     // 显示的连续变化由绘制层滚动插值完成（参考 osu! RollingCounter）
     float GetKps();
 
-    std::map<UINT, unsigned long long> GetKeyCounts() const;
+    using Days = std::map<int, unsigned long long>;
+    static constexpr int DayLimit = 366;
+    struct Calendar
+    {
+        int today{};
+        Days days; // Absent dates and observed zeroes are distinct.
+    };
+    Calendar GetCalendar() const;
 
     // 最近 2 秒内是否有按键（供高刷新线程判断是否需要主动重绘）
     bool HasRecentActivity();
@@ -77,8 +84,9 @@ private:
     static const ULONGLONG kIdleFallbackMs = 2000; // 无输入多久后回退到低刷新率
     static const int kHourBuckets = 24;
 
-    mutable CRITICAL_SECTION m_cs;   // 保护 m_key_counts / m_key_times / m_hour_bucket
-    std::map<UINT, unsigned long long> m_key_counts;
+    mutable CRITICAL_SECTION m_cs;   // 保护滑动窗口和各周期计数
+    mutable Days m_days;             // 只归档已结束的日期，今天取自 m_period_day_keys
+    mutable bool m_daysDirty{};
     std::set<DWORD> m_pressed_keys;      // 仅在采集线程访问，用于过滤按键自动重复
     std::deque<ULONGLONG> m_key_times;   // 滑动窗口内的按键时间戳
     std::atomic<ULONGLONG> m_last_key_tick{ 0 };  // 最后一次按键的时间戳

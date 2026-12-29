@@ -2,6 +2,7 @@
 #include "KeyStats.h"
 #include <ctime>
 #include <cstdio>
+#include <string>
 
 CKeyStats& CKeyStats::Instance()
 {
@@ -136,7 +137,6 @@ void CKeyStats::OnKeyDown(DWORD vk)
     hd.day = lt.day_serial;
 
     EnterCriticalSection(&m_cs);
-    ++m_key_counts[vk];
     m_key_times.push_back(now);
     while (!m_key_times.empty() && now - m_key_times.front() > kWindowMs)
         m_key_times.pop_front();
@@ -204,6 +204,11 @@ void CKeyStats::RollPeriodCounts(const LocalTime& now) const
     }
     if (m_period_day_serial != cur_day_serial)
     {
+        if (m_period_day_serial >= 0 && m_period_day_serial < cur_day_serial)
+            m_days[m_period_day_serial] = m_period_day_keys;
+        m_days.erase(m_days.begin(), m_days.lower_bound(cur_day_serial - DayLimit + 1));
+        m_days.erase(m_days.lower_bound(cur_day_serial), m_days.end());
+        m_daysDirty = true;
         m_prev_day_serial = m_period_day_serial;
         m_prev_day_keys = m_period_day_keys;
         m_period_day_serial = cur_day_serial;
@@ -294,6 +299,17 @@ CKeyStats::PeriodCounts CKeyStats::GetPeriodCounts() const
     return r;
 }
 
+CKeyStats::Calendar CKeyStats::GetCalendar() const
+{
+    const auto now = GetLocalTime();
+    EnterCriticalSection(&m_cs);
+    RollPeriodCounts(now);
+    Calendar result{ now.day_serial, m_days };
+    result.days[result.today] = m_period_day_keys;
+    LeaveCriticalSection(&m_cs);
+    return result;
+}
+
 // ── INI 持久化 ──
 // 存储格式（INI 段 [kps_hourly]）：
 //   format = 2                 // 数据格式版本（旧版本没有该键，直接丢弃）
@@ -312,7 +328,22 @@ void CKeyStats::LoadHourlyFromIni(const wchar_t* ini_path)
     int base_day = GetPrivateProfileIntW(L"kps_hourly", L"base_hour_day", -1, ini_path);
     int base_hour = GetPrivateProfileIntW(L"kps_hourly", L"base_hour", -1, ini_path);
 
+    // Read one bounded section, even if the user has edited the INI by hand.
+    wchar_t records[12288]{};
+    Days days;
+    GetPrivateProfileSectionW(L"kps_daily", records, _countof(records), ini_path);
+    for (auto p = records; *p; p += wcslen(p) + 1)
+    {
+        int serial{};
+        unsigned long long value{};
+        if (swscanf_s(p, L"%d=%llu", &serial, &value) == 2 &&
+            serial > now.day - DayLimit && serial < now.day)
+            days[serial] = value;
+    }
+
     EnterCriticalSection(&m_cs);
+    m_days = std::move(days);
+    m_daysDirty = false;
 
     // ── 周期统计（日/月/年 + 上一周期）：原样恢复，跨期由 RollPeriodCounts 处理 ──
     LocalTime lt = GetLocalTime();
@@ -330,9 +361,13 @@ void CKeyStats::LoadHourlyFromIni(const wchar_t* ini_path)
     m_prev_month_keys = GetPrivateProfileIntW(L"kps_totals", L"prev_month_keys", 0, ini_path);
     m_prev_day_keys = GetPrivateProfileIntW(L"kps_totals", L"prev_day_keys", 0, ini_path);
 
+    // Older INIs already have the previous complete day's exact count.
+    if (m_prev_day_serial > now.day - DayLimit && m_prev_day_serial < now.day &&
+        m_days.emplace(m_prev_day_serial, m_prev_day_keys).second)
+        m_daysDirty = true;
     RollPeriodCounts(lt);
 
-    if (format != 2 || base_day < 0 || base_hour < 0)
+    if (format != 2 || base_day < 0 || base_hour < 0 || base_hour >= 24 || base_day > now.day)
     {
         // 无存档或旧格式（旧版按原始槽位写出，整体错位，直接丢弃）
         m_hour_bucket_day = now.day;
@@ -373,6 +408,19 @@ void CKeyStats::SaveHourlyToIni(const wchar_t* ini_path) const
     LocalTime lt = GetLocalTime();
     RollPeriodCounts(lt);
 
+    // Only rewrite the archive when the local day changes. The normal
+    // minute checkpoint already persists today's counter in kps_totals.
+    if (m_daysDirty)
+    {
+        std::wstring section;
+        for (const auto& day : m_days)
+        {
+            section += std::to_wstring(day.first) + L"=" + std::to_wstring(day.second);
+            section.push_back(0);
+        }
+        section.push_back(0);
+        if (WritePrivateProfileSectionW(L"kps_daily", section.c_str(), ini_path)) m_daysDirty = false;
+    }
     wchar_t buf[32];
     WritePrivateProfileStringW(L"kps_hourly", L"format", L"2", ini_path);
     swprintf_s(buf, L"%d", m_hour_bucket_day);
@@ -429,12 +477,4 @@ bool CKeyStats::HasRecentActivity()
     // 以最后一次按键为准：无输入 2 秒后回退到宿主默认的低刷新率
     ULONGLONG last = m_last_key_tick.load(std::memory_order_relaxed);
     return last != 0 && GetTickCount64() - last <= kIdleFallbackMs;
-}
-
-std::map<UINT, unsigned long long> CKeyStats::GetKeyCounts() const
-{
-    EnterCriticalSection(&m_cs);
-    std::map<UINT, unsigned long long> result = m_key_counts;
-    LeaveCriticalSection(&m_cs);
-    return result;
 }

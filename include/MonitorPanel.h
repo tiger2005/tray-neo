@@ -3,6 +3,7 @@
 #include "TrayStrip.h"
 #include "TrayCache.h"
 #include "PanelPopup.h"
+#include "AppUsage.h"
 #include <memory>
 
 class CHistoryChartWnd;
@@ -27,11 +28,13 @@ public:
     int OnMouseEvent(MouseEventType type, int x, int y, void* hWnd, int flag) override;
 
     void Record(ITrafficMonitor& app);
+    void ConfigDirectory(const wchar_t* path) { m_apps.ConfigDirectory(path); }
     void CloseKpsPopup();
     bool Dark() const { return m_dark_mode; }
 
 private:
     metrics::History m_history;
+    usage::Sampler m_apps;
     mutable TrayStrip m_strip;
     TrayCache m_cache;
     KpsGauge m_kps;

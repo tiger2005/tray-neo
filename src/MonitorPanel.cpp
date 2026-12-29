@@ -71,7 +71,10 @@ int CMonitorPanel::GetItemWidthEx(void* hDC) const
 
 void CMonitorPanel::Record(ITrafficMonitor& app)
 {
-    m_history.Record({ std::time(nullptr), ReadValues(app) });
+    const auto now = std::time(nullptr);
+    const auto values = ReadValues(app);
+    m_history.Record({now, values}, GetTickCount64());
+    m_apps.Record(now, {values[metrics::Download], values[metrics::Upload]});
 }
 
 void CMonitorPanel::DrawItem(void* hDC, int x, int y, int w, int h, bool dark)
@@ -142,6 +145,6 @@ int CMonitorPanel::OnMouseEvent(MouseEventType type, int x, int y, void* hWnd, i
         if (!m_hourly) m_hourly.reset(new CHourlyKpsWnd());
         return m_hourly->Open(owner, anchor, m_dark_mode, zh, m_dpi, HourlyView::Height);
     }
-    if (!m_chart) m_chart.reset(new CHistoryChartWnd(m_history));
+    if (!m_chart) m_chart.reset(new CHistoryChartWnd(m_history, &m_apps));
     return m_chart->Open(owner, anchor, m_dark_mode, zh, m_dpi, HistoryView::Height);
 }
