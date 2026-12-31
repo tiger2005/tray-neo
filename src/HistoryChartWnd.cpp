@@ -528,7 +528,9 @@ void CHistoryChartWnd::ToggleBackground()
     if (!m_apps) return;
     m_fromTab = Tab();
     m_fromThumb = Thumb();
-    m_apps->Background(!m_apps->Background());
+    g_data.settings.background_sampling = !m_apps->Background();
+    m_apps->Background(g_data.settings.background_sampling);
+    g_data.SaveChartOptions();
     Animate(true);
 }
 

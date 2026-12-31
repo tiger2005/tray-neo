@@ -196,6 +196,13 @@ namespace
         auto click = [&](CWnd& w, CPoint pt) { down(w, pt); up(w, pt); };
         const auto key = [](CWnd& w, UINT v) { w.SendMessage(WM_KEYDOWN, v, 1); };
         const bool linked = g_data.settings.chart_linked_tooltip;
+        const auto checkSaved = [&](bool enabled) {
+            CHECK(session.Background() == enabled);
+            CHECK(g_data.settings.background_sampling == enabled);
+            g_data.LoadConfig(L"");
+            CHECK(g_data.settings.background_sampling == enabled);
+            CHECK(g_data.settings.chart_linked_tooltip == linked);
+        };
         for (int pass = 0; pass < 100; ++pass)
         {
             CHECK(chart.CreateEx(0, cls, L"Test", WS_POPUP, 0, 0, bounds.Width(), bounds.Height(), nullptr, 0));
@@ -227,10 +234,13 @@ namespace
                 CHECK(chart.DetailRow() == row);
                 down(chart, detail.background.CenterPoint());
                 CHECK(!session.Background());
+                if (!pass) checkSaved(false);
                 up(chart, detail.background.CenterPoint());
                 CHECK(session.Background());
+                if (!pass) checkSaved(true);
                 click(chart, detail.background.CenterPoint());
                 CHECK(!session.Background());
+                if (!pass) checkSaved(false);
                 click(chart, row % 2 ? detail.link.CenterPoint() : detail.plot[row].CenterPoint());
                 CHECK(chart.DetailRow() == -1 && linked == g_data.settings.chart_linked_tooltip);
             }
@@ -258,7 +268,7 @@ void CheckActivity(bool live)
     CheckRanking();
     CheckCalendar();
     CheckNavigation();
-    std::puts("PASS: host adapter selection, top five, process group deltas, PID reuse, clock rollback, daily archive, 366 days, release-only clicks, drag/capture cancellation, 100 popup pairs");
+    std::puts("PASS: host adapter selection, top five, process group deltas, PID reuse, clock rollback, daily archive, 366 days, saved background sampling, release-only clicks, drag/capture cancellation, 100 popup pairs");
     if (!live) return;
 
     // Opt-in diagnostic. No process names, counters or user data leave memory.

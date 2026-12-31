@@ -135,6 +135,8 @@ void CDataManager::LoadConfig(const std::wstring& configDir)
     next.history_seconds = (std::max)(ranges::All[0].seconds,
         (std::min)(duration, ranges::All[ranges::Count - 1].seconds));
     next.chart_linked_tooltip = ini.ReadInt(L"chart_linked_tooltip", next.chart_linked_tooltip) != 0;
+    // Only an explicit opt-in may start the sampler before the panel opens.
+    next.background_sampling = ini.Read(L"background_sampling") == L"1";
     for (int i = 0; i < metrics::Count; ++i)
     {
         auto limits = next.thresholds[i];
@@ -163,6 +165,7 @@ void CDataManager::SaveChartOptions() const
     const ConfigSection ini(m_configPath);
     ini.Write(L"history_seconds", settings.history_seconds);
     ini.Write(L"chart_linked_tooltip", int(settings.chart_linked_tooltip));
+    ini.Write(L"background_sampling", int(settings.background_sampling));
 }
 
 void CDataManager::SaveConfig() const

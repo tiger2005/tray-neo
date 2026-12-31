@@ -121,6 +121,7 @@ ITMPlugin::OptionReturn CTrayNeo::ShowOptionsDialog(void* hParent)
         // Chart options belong to the panel, including any custom duration.
         dlg.m_data.history_seconds = data.history_seconds;
         dlg.m_data.chart_linked_tooltip = data.chart_linked_tooltip;
+        dlg.m_data.background_sampling = data.background_sampling;
         data = dlg.m_data;
         g_data.SaveConfig();
         if (kpsChanged)
@@ -145,7 +146,7 @@ void CTrayNeo::OnExtenedInfo(ExtendedInfoIndex index, const wchar_t* data)
         break;
     case ITMPlugin::EI_CONFIG_DIR:
         g_data.LoadConfig(data ? data : L"");
-        m_panel.ConfigDirectory(data);
+        m_panel.ConfigureSampling(data, g_data.settings.background_sampling);
         // 仅在开启 KPS 时恢复 24 小时桶（关闭时不读取也不统计任何按键）
         if (g_data.settings.show_kps)
         {

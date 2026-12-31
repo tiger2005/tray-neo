@@ -44,9 +44,10 @@ struct SettingData
     bool show_kps{};
     bool Visible(int index) const { return (tray_columns & (1 << index)) != 0; }
 
-    // These two controls live in the history panel and save immediately.
+    // History panel controls save immediately.
     int history_seconds{120};
     bool chart_linked_tooltip{};
+    bool background_sampling{};
 };
 
 class CDataManager

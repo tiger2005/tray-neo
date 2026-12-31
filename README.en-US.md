@@ -28,7 +28,9 @@ The panel opens at two minutes by default. Choose 30 seconds, 1, 2, 5, 10, 20 or
 
 Click a chart to keep it at the top and see the [five busiest apps](docs/app-ranking-en.png) below. Processes with the same executable name share a row. Bar lengths are relative to the top app. Hover over the line to see the ranking for that second. Click the chart again or choose **All charts** to go back. You can also use `↑` and `↓` to choose a chart and `Enter` to open it.
 
-App sampling follows TrafficMonitor’s monitoring interval. By default it runs while the system panel is open. To catch a future spike while the panel is closed, turn on **Background** at the bottom of a detail view. This lasts until you turn it off or restart TrafficMonitor. Rankings stay in memory for up to an hour. The panel marks times with no sample.
+App sampling follows TrafficMonitor’s monitoring interval. By default it runs while the system panel is open. To catch a future spike while the panel is closed, turn on **Background** at the bottom of a detail view. Tray Neo saves your choice immediately. Once enabled, sampling continues with the panel closed and resumes when TrafficMonitor starts, until you turn it off.
+
+Rankings stay in memory for up to an hour and start fresh after each restart. The panel marks times with no sample.
 
 Only processes visible to the current user contribute. CPU is the share of total processor capacity. GPU shows each app’s busiest engine. Memory shows private committed bytes. Disk lists process read and write rates, including non-disk I/O. Network follows the host connection and sorts by combined throughput. The footer shows the interface used at the time of the sample, including when you review history.
 

@@ -85,7 +85,7 @@ static void CheckData()
 static void CheckConfig()
 {
     auto& cfg = g_data.settings;
-    CHECK(g_data.GetConfigPath().empty());
+    CHECK(g_data.GetConfigPath().empty() && !SettingData{}.background_sampling);
     // Test only the executable's own RenderSmoke.exe.ini in the build folder.
     g_data.LoadConfig(L"");
     cfg = SettingData{};
@@ -128,6 +128,22 @@ static void CheckConfig()
     CHECK(cfg.net_log_strength == 50);
     const auto path = g_data.GetConfigPath();
     const auto* ini = path.c_str();
+    // Older versions have no key. Do not inherit an earlier opt-in on reload.
+    for (const wchar_t* value : {static_cast<const wchar_t*>(nullptr), L"", L"1foo", L"2", L"-1"})
+    {
+        CHECK(WritePrivateProfileStringW(L"config", L"background_sampling", value, ini));
+        cfg.background_sampling = true;
+        g_data.LoadConfig(L"");
+        CHECK(!cfg.background_sampling);
+    }
+    for (bool enabled : {true, false})
+    {
+        cfg.background_sampling = enabled;
+        g_data.SaveConfig();
+        cfg.background_sampling = !enabled;
+        g_data.LoadConfig(L"");
+        CHECK(cfg.background_sampling == enabled);
+    }
     CHECK(WritePrivateProfileString(L"config", L"net_down_reference_mb_s", L"12foo", ini));
     g_data.LoadConfig(L"");
     CHECK(cfg.reference_mb_s[0] == 20. && cfg.reference_mb_s[1] == .75);

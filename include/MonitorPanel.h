@@ -28,7 +28,11 @@ public:
     int OnMouseEvent(MouseEventType type, int x, int y, void* hWnd, int flag) override;
 
     void Record(ITrafficMonitor& app);
-    void ConfigDirectory(const wchar_t* path) { m_apps.ConfigDirectory(path); }
+    void ConfigureSampling(const wchar_t* path, bool background)
+    {
+        m_apps.ConfigDirectory(path);
+        if (m_apps.Background() != background) m_apps.Background(background);
+    }
     void CloseKpsPopup();
     bool Dark() const { return m_dark_mode; }
 
